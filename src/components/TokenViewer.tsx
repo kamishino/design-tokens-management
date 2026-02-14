@@ -10,7 +10,6 @@ import {
   Input,
   IconButton,
   Portal,
-  Clipboard,
   Flex,
 } from "@chakra-ui/react";
 import { useState, useMemo, useEffect, useCallback } from "react";
@@ -34,6 +33,7 @@ import {
 } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { Button } from "./ui/button";
+import { ClipboardIconButton, ClipboardRoot } from "./ui/clipboard";
 import { FileExplorer } from "./explorer/FileExplorer";
 import { ActivityBar } from "./explorer/ActivityBar";
 import { TokenTable } from "./docs/TokenTable";
@@ -137,20 +137,14 @@ const InspectorOverlay = ({
               </VStack>
             </HStack>
 
-            <Clipboard.Root value={terminalValue}>
-              <Clipboard.Trigger asChild>
-                <IconButton
-                  size="xs"
-                  variant="subtle"
-                  colorScheme="blue"
-                  borderRadius="md"
-                >
-                  <Clipboard.Indicator copied={<LuCheck size={14} />}>
-                    <LuCopy size={14} />
-                  </Clipboard.Indicator>
-                </IconButton>
-              </Clipboard.Trigger>
-            </Clipboard.Root>
+            <ClipboardRoot value={terminalValue}>
+              <ClipboardIconButton
+                size="xs"
+                variant="subtle"
+                colorPalette="blue"
+                borderRadius="md"
+              />
+            </ClipboardRoot>
           </HStack>
 
           <Box h="1px" w="full" bg="whiteAlpha.100" />
