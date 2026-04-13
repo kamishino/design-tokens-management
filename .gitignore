@@ -106,6 +106,10 @@ $RECYCLE.BIN/
 .gemini/
 .gemini/tmp/
 .gemini/cache/
+.agents/
+.agent/
+.kamiflow/
+.memory/
 .backup/
 .local/project.md
 .local/plans/

@@ -1,5 +1,4 @@
 {
-  "$schema": "./.kamiflow/schemas/kamirc.schema.json",
   "language": "english",
   "strategy": "BALANCED",
   "maxRetries": 3,
