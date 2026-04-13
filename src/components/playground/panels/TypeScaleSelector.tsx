@@ -1,5 +1,5 @@
 import { Text, VStack, createListCollection, Box, Table, HStack, Heading } from "@chakra-ui/react";
-import { useMemo, type RefObject } from 'react';
+import { useMemo, useEffect, useState, type RefObject } from 'react';
 import { AppSelectRoot } from "../../ui/AppSelect";
 import {
   SelectContent,
@@ -8,10 +8,7 @@ import {
   SelectValueText,
 } from "../../ui/select";
 import { PrecisionSlider } from "../../ui/precision-slider";
-
-const scaleModules = import.meta.glob("/tokens/global/base/scale.json", {
-  eager: true,
-});
+import { fetchTokenJson } from "../../../utils/token-data";
 
 interface ScaleLeaf {
   $value: string | number;
@@ -20,8 +17,6 @@ interface ScaleLeaf {
 interface ScaleFile {
   scale: Record<string, ScaleLeaf>;
 }
-
-const scaleData = Object.values(scaleModules)[0] as ScaleFile;
 
 interface TypeScaleSelectorProps {
   activeRatio: number;
@@ -53,7 +48,36 @@ const toTitleCase = (str: string) => {
 export const TypeScaleSelector = ({ 
   activeRatio, baseSize, onSelect, onBaseSizeChange, containerRef
 }: TypeScaleSelectorProps) => {
+  const [scaleData, setScaleData] = useState<ScaleFile | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadScaleData = async () => {
+      try {
+        const nextScaleData = await fetchTokenJson<ScaleFile>(
+          "/tokens/global/base/scale.json",
+        );
+        if (!cancelled) {
+          setScaleData(nextScaleData);
+        }
+      } catch (error) {
+        console.error("Failed to load type scale data", error);
+      }
+    };
+
+    void loadScaleData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const scales = useMemo(() => {
+    if (!scaleData) {
+      return [];
+    }
+
     const raw = Object.entries(scaleData.scale).map(([key, data]) => ({
       label: `${toTitleCase(key)} (${data.$value})`,
       value: data.$value.toString()
@@ -68,7 +92,7 @@ export const TypeScaleSelector = ({
     });
     
     return Array.from(unique.values()).sort((a, b) => parseFloat(a.value) - parseFloat(b.value));
-  }, []);
+  }, [scaleData]);
 
   const collection = useMemo(() => createListCollection({ items: scales }), [scales]);
 

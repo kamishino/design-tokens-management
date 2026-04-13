@@ -8,7 +8,9 @@ import { ClientProjectManager } from "../workspace/ClientProjectManager";
 import type { Manifest, SidebarPanelId } from "../../schemas/manifest";
 
 interface FileExplorerProps {
-  manifest: Manifest;
+  manifest: Manifest | null;
+  manifestLoading?: boolean;
+  manifestError?: boolean;
   context: SidebarPanelId;
   activePath: string | null;
   onSelect: (path: string, key: string) => void;
@@ -23,6 +25,8 @@ const EXPLORER_MODE_STORAGE_KEY = "sidebar_explorer_mode";
 
 export const FileExplorer = ({
   manifest,
+  manifestLoading = false,
+  manifestError = false,
   context,
   activePath,
   onSelect,
@@ -62,7 +66,7 @@ export const FileExplorer = ({
       return clientsNode?.children || [];
     }
 
-    return mapManifestToTree(manifest);
+    return manifest ? mapManifestToTree(manifest) : [];
   }, [manifest, context]);
 
   const headerTitle = useMemo(() => {
@@ -188,14 +192,26 @@ export const FileExplorer = ({
           </Tabs.Content>
 
           <Tabs.Content value="projects" p={0} flex={1} minH={0}>
-            <Box h="full" overflowY="auto" px={3} pb={3}>
-              <ClientProjectManager
-                manifest={manifest}
-                selectedProject={activePath}
-                onSelectProject={(projectKey) => onSelect(projectKey, projectKey)}
-                onProjectCreated={onProjectCreated}
-              />
-            </Box>
+            {manifest ? (
+              <Box h="full" overflowY="auto" px={3} pb={3}>
+                <ClientProjectManager
+                  manifest={manifest}
+                  selectedProject={activePath}
+                  onSelectProject={(projectKey) => onSelect(projectKey, projectKey)}
+                  onProjectCreated={onProjectCreated}
+                />
+              </Box>
+            ) : (
+              <Box h="full" px={4} py={3}>
+                <Text fontSize="xs" color="gray.500">
+                  {manifestLoading
+                    ? "Loading project index…"
+                    : manifestError
+                      ? "Project index unavailable."
+                      : "Project index is not ready."}
+                </Text>
+              </Box>
+            )}
           </Tabs.Content>
         </Tabs.Root>
       ) : (

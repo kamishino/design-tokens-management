@@ -8,6 +8,7 @@ import { buildTokenTree } from "./token-tree-model";
 interface TokenTreeProps {
   semanticTokens: TokenDoc[];
   foundationTokens: TokenDoc[];
+  loading?: boolean;
   searchTerm: string;
   onSearchChange: (term: string) => void;
   editMode: boolean;
@@ -75,6 +76,7 @@ const SectionHeader = ({
 export const TokenTree = ({
   semanticTokens,
   foundationTokens,
+  loading = false,
   searchTerm,
   onSearchChange,
   editMode,
@@ -191,7 +193,15 @@ export const TokenTree = ({
           </>
         )}
 
-        {semanticTokens.length === 0 && foundationTokens.length === 0 && (
+        {loading && semanticTokens.length === 0 && foundationTokens.length === 0 && (
+          <VStack py={8} gap={2}>
+            <Text fontSize="xs" color="gray.400">
+              Loading tokens…
+            </Text>
+          </VStack>
+        )}
+
+        {!loading && semanticTokens.length === 0 && foundationTokens.length === 0 && (
           <VStack py={8} gap={2}>
             <Text fontSize="xs" color="gray.400">
               No tokens match your filter.

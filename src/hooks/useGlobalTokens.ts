@@ -1,30 +1,45 @@
-import { useState, useEffect } from "react";
-import { getDynamicTokenFiles } from "../utils/fs-scanner";
+import { useState, useEffect, useMemo } from "react";
+import { getDynamicTokenFiles, fetchTokenJson } from "../utils/token-data";
 import { parseTokensToDocs } from "../utils/token-parser";
 import { enrichTokensWithLineage } from "../utils/token-graph";
 import type { TokenDoc } from "../utils/token-parser";
 
-export const useGlobalTokens = () => {
+interface UseGlobalTokensOptions {
+  enabled?: boolean;
+  paths?: string[];
+}
+
+export const useGlobalTokens = ({
+  enabled = true,
+  paths,
+}: UseGlobalTokensOptions = {}) => {
   const [globalTokens, setGlobalTokens] = useState<TokenDoc[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [refreshSync, setRefreshSync] = useState(0);
+  const tokenPaths = useMemo(
+    () => paths ?? getDynamicTokenFiles().map((file) => file.path),
+    [paths],
+  );
 
   const refresh = () => setRefreshSync((prev) => prev + 1);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
     const fetchAll = async () => {
+      setLoading(true);
       try {
-        // Dynamically discover all token files across all domains
-        const allFiles = getDynamicTokenFiles();
-
-        const promises = allFiles.map(
-          (file) =>
-            fetch(file.path)
-              .then((res) => res.json())
-              .then((json) => ({ json, filename: file.path })), // Use full path as identifier
+        const results = await Promise.all(
+          tokenPaths.map(async (path) => ({
+            json: await fetchTokenJson<Record<string, unknown>>(path),
+            filename: path,
+          })),
         );
-
-        const results = await Promise.all(promises);
         let aggregated: TokenDoc[] = [];
 
         results.forEach(({ json, filename }) => {
@@ -34,16 +49,24 @@ export const useGlobalTokens = () => {
         // Enrich with graph relationships and deep resolution
         const enriched = enrichTokensWithLineage(aggregated);
 
-        setGlobalTokens(enriched);
+        if (!cancelled) {
+          setGlobalTokens(enriched);
+        }
       } catch (e) {
         console.error("Failed to fetch global tokens", e);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchAll();
-  }, [refreshSync]);
+    void fetchAll();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, refreshSync, tokenPaths]);
 
   return { globalTokens, loading, refresh };
 };

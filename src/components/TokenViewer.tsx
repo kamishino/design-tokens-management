@@ -395,7 +395,7 @@ export const TokenViewer = ({
           isOpen={isExportModalOpen}
           onClose={() => setIsExportModalOpen(false)}
           manifest={manifest}
-          globalTokens={globalTokens}
+          initialTokens={globalTokens}
           overrides={overrides}
         />
       </Suspense>

@@ -9,15 +9,11 @@ import {
   IconButton,
   Tabs,
   Badge,
+  Center,
+  Spinner,
 } from "@chakra-ui/react";
-import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { LandingPage } from "./templates/LandingPage";
-import { BlogPost } from "./templates/BlogPost";
-import { Dashboard } from "./templates/Dashboard";
+import { useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { UnifiedStudio } from "./templates/UnifiedStudio";
-import { ProductDetail } from "./templates/ProductDetail";
-import { StyleAtlas } from "./templates/StyleAtlas";
-import { ComponentCatalog } from "./templates/ComponentCatalog";
 import { AppSelectRoot } from "../ui/AppSelect";
 import {
   SelectContent,
@@ -43,17 +39,51 @@ import {
 import { parse, oklch, formatHex } from "culori";
 import type { Manifest, TokenOverrides } from "../../schemas/manifest";
 import type { TokenDoc } from "../../utils/token-parser";
-import { TokenViewer } from "../TokenViewer";
-import { FloatingLab } from "../playground/FloatingLab";
-import { CommitCenter } from "../playground/panels/CommitCenter";
-import { InlineTokenEditor } from "./InlineTokenEditor";
+import { useGlobalTokens } from "../../hooks/useGlobalTokens";
+
+const LandingPage = lazy(() =>
+  import("./templates/LandingPage").then((m) => ({ default: m.LandingPage })),
+);
+const BlogPost = lazy(() =>
+  import("./templates/BlogPost").then((m) => ({ default: m.BlogPost })),
+);
+const Dashboard = lazy(() =>
+  import("./templates/Dashboard").then((m) => ({ default: m.Dashboard })),
+);
+const ProductDetail = lazy(() =>
+  import("./templates/ProductDetail").then((m) => ({ default: m.ProductDetail })),
+);
+const StyleAtlas = lazy(() =>
+  import("./templates/StyleAtlas").then((m) => ({ default: m.StyleAtlas })),
+);
+const ComponentCatalog = lazy(() =>
+  import("./templates/ComponentCatalog").then((m) => ({
+    default: m.ComponentCatalog,
+  })),
+);
+const TokenViewer = lazy(() =>
+  import("../TokenViewer").then((m) => ({ default: m.TokenViewer })),
+);
+const FloatingLab = lazy(() =>
+  import("../playground/FloatingLab").then((m) => ({ default: m.FloatingLab })),
+);
+const CommitCenter = lazy(() =>
+  import("../playground/panels/CommitCenter").then((m) => ({
+    default: m.CommitCenter,
+  })),
+);
+const InlineTokenEditor = lazy(() =>
+  import("./InlineTokenEditor").then((m) => ({ default: m.InlineTokenEditor })),
+);
 
 interface StudioViewProps {
   manifest: Manifest | null;
+  manifestLoading: boolean;
+  manifestError: boolean;
   globalTokens: TokenDoc[];
+  tokensLoading: boolean;
   selectedProject: string;
   onProjectChange: (val: string) => void;
-
   onOpenDocs: () => void;
   onInspectChange: (tokens: string[] | undefined) => void;
   inspectedTokens?: string[];
@@ -69,7 +99,6 @@ interface StudioViewProps {
   canRedo: boolean;
 }
 
-// Template definitions with icons
 const TEMPLATE_TABS = [
   { value: "unified", label: "Studio", icon: LuLayoutTemplate },
   { value: "landing", label: "Landing", icon: LuNewspaper },
@@ -78,14 +107,28 @@ const TEMPLATE_TABS = [
   { value: "blog", label: "Blog", icon: LuPenLine },
   { value: "atlas", label: "Atlas", icon: LuPalette },
   { value: "catalog", label: "Catalog", icon: LuBoxes },
-];
+] as const;
+
+const templateFallback = (
+  <Center py={24}>
+    <Spinner size="lg" />
+  </Center>
+);
+
+const overlayFallback = (
+  <Center h="100%">
+    <Spinner size="xl" />
+  </Center>
+);
 
 export const StudioView = ({
   manifest,
+  manifestLoading,
+  manifestError,
   globalTokens,
+  tokensLoading,
   selectedProject,
   onProjectChange,
-
   onInspectChange,
   inspectedTokens,
   overrides,
@@ -111,13 +154,19 @@ export const StudioView = ({
     tokenNames: string[];
   } | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const {
+    globalTokens: fullGlobalTokens,
+    loading: fullTokensLoading,
+  } = useGlobalTokens({
+    enabled: activeTool === "lab" || inlineEditor !== null,
+  });
 
-  // Project Collection
   const projectCollection = useMemo(() => {
-    if (!manifest)
+    if (!manifest) {
       return createListCollection<{ label: string; value: string }>({
         items: [],
       });
+    }
 
     const items = Object.entries(manifest.projects)
       .map(([key, p]) => {
@@ -152,10 +201,9 @@ export const StudioView = ({
     });
   }, [manifest]);
 
-  // Inject token VALUES as CSS variables so templates see real project data
   useEffect(() => {
     const styleId = "token-base-vars";
-    let styleTag = document.getElementById(styleId) as HTMLStyleElement;
+    let styleTag = document.getElementById(styleId) as HTMLStyleElement | null;
     if (!styleTag) {
       styleTag = document.createElement("style");
       styleTag.id = styleId;
@@ -167,11 +215,9 @@ export const StudioView = ({
       return;
     }
 
-    // Convert camelCase --brandPrimary to dash-case --brand-primary
     const camelToDash = (str: string) =>
       str.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
-    // Only inject semantic tokens that templates actually use
     const semanticPrefixes = [
       "brand",
       "bg",
@@ -193,13 +239,11 @@ export const StudioView = ({
       })
       .map((t) => {
         const dashVar = camelToDash(t.cssVariable);
-        // Priority: Override > Resolved Value > Raw Value
         const val = overrides[dashVar] ?? t.resolvedValue ?? t.value;
         return `  ${dashVar}: ${val};`;
       })
       .join("\n");
 
-    // --- 60/30/10 RULE MAPPING (Phase S) ---
     const getGhostTint = (hex: string, lightness: number) => {
       const p = parse(hex);
       if (!p) return hex;
@@ -223,12 +267,11 @@ export const StudioView = ({
       "#2B4D86";
     const secondaryVal =
       overrides[dashSecondary] ??
-      globalTokens.find((t) => t.cssVariable === secondaryToken)
-        ?.resolvedValue ??
+      globalTokens.find((t) => t.cssVariable === secondaryToken)?.resolvedValue ??
       "#4A6DA7";
 
-    const bgCanvas = getGhostTint(primaryVal as string, 0.98);
-    const bgSurface = getGhostTint(primaryVal as string, 0.95);
+    const bgCanvas = getGhostTint(String(primaryVal), 0.98);
+    const bgSurface = getGhostTint(String(primaryVal), 0.95);
 
     rules += `\n  /* 60/30/10 Rule Mapping (Phase S) */\n`;
     rules += `  --bg-canvas: ${bgCanvas};\n`;
@@ -236,12 +279,6 @@ export const StudioView = ({
     rules += `  --brand-primary: ${primaryVal};\n`;
     rules += `  --brand-secondary: ${secondaryVal};`;
 
-    // ── Direct override pass ──────────────────────────────────────────────────
-    // Inject ALL active overrides directly as CSS vars. This ensures vars that
-    // are NOT backed by a globalToken (e.g. --font-family-heading, which has no
-    // token in the JSON files) still reach the Studio canvas. Without this pass,
-    // handleFontSelect writes to overrides["--font-family-heading"] but the token
-    // loop above silently skips it because no matching TokenDoc exists.
     const overrideRules = Object.entries(overrides)
       .map(([cssVar, val]) => `  ${cssVar}: ${val};`)
       .join("\n");
@@ -254,10 +291,10 @@ export const StudioView = ({
   }, [globalTokens, overrides]);
 
   const mockData = useMemo(() => generateStudioMockData(), []);
+  const hasNoTokens = !tokensLoading && globalTokens.length === 0;
+  const heavyToolTokens =
+    fullGlobalTokens.length > 0 ? fullGlobalTokens : globalTokens;
 
-  const hasNoTokens = globalTokens.length === 0;
-
-  // Toggle inspect mode
   const toggleInspect = useCallback(() => {
     setIsInspectMode((prev) => {
       if (prev) onInspectChange(undefined);
@@ -265,10 +302,8 @@ export const StudioView = ({
     });
   }, [onInspectChange]);
 
-  // Keyboard shortcut: "I" to toggle Inspect Mode
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't intercept when typing in inputs/textareas
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
       if (
@@ -284,7 +319,6 @@ export const StudioView = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleInspect]);
 
-  // Inspector Logic
   useEffect(() => {
     if (!isInspectMode) return;
 
@@ -328,7 +362,6 @@ export const StudioView = ({
             .map((t) => t.trim()) || [];
         onInspectChange(tokens.length > 0 ? tokens : undefined);
         if (tokens.length > 0) {
-          // Show inline editor anchored to the clicked element
           setInlineEditor({
             anchorRect: inspectable.getBoundingClientRect(),
             tokenNames: tokens,
@@ -350,6 +383,58 @@ export const StudioView = ({
     };
   }, [isInspectMode, onInspectChange]);
 
+  const renderTemplate = () => {
+    if (template === "unified") {
+      return <UnifiedStudio data={mockData} />;
+    }
+
+    if (template === "catalog") {
+      return (
+        <Suspense fallback={templateFallback}>
+          <ComponentCatalog />
+        </Suspense>
+      );
+    }
+
+    if (template === "atlas") {
+      return (
+        <Suspense fallback={templateFallback}>
+          <StyleAtlas data={mockData} />
+        </Suspense>
+      );
+    }
+
+    if (template === "landing") {
+      return (
+        <Suspense fallback={templateFallback}>
+          <LandingPage data={mockData} />
+        </Suspense>
+      );
+    }
+
+    if (template === "dashboard") {
+      return (
+        <Suspense fallback={templateFallback}>
+          <Dashboard data={mockData} />
+        </Suspense>
+      );
+    }
+
+    if (template === "ecommerce") {
+      return (
+        <Suspense fallback={templateFallback}>
+          <ProductDetail data={mockData} />
+        </Suspense>
+      );
+    }
+
+    return (
+      <Suspense fallback={templateFallback}>
+        <BlogPost data={mockData} />
+      </Suspense>
+    );
+  };
+
   return (
     <Box
       position="relative"
@@ -358,7 +443,6 @@ export const StudioView = ({
       cursor={isInspectMode ? "crosshair" : "default"}
       onClick={() => setInlineEditor(null)}
     >
-      {/* Inspector Overlay */}
       {isInspectMode && hoveredRect && (
         <Box
           position="fixed"
@@ -373,7 +457,7 @@ export const StudioView = ({
           zIndex={1900}
           transition="all 0.1s"
         >
-          {hoveredRect.tokens && hoveredRect.tokens.length > 0 && (
+          {(hoveredRect.tokens?.length ?? 0) > 0 && (
             <Box
               position="absolute"
               top="-32px"
@@ -390,7 +474,7 @@ export const StudioView = ({
               alignItems="center"
               gap={2}
             >
-              {hoveredRect.tokens.map((tokenId, idx) => {
+              {(hoveredRect.tokens ?? []).map((tokenId, idx) => {
                 const token = globalTokens.find((t) => t.id === tokenId);
                 const lineage = token?.lineage || [];
                 return (
@@ -402,7 +486,7 @@ export const StudioView = ({
                         <Text opacity={0.8}>{lineage.join(" → ")}</Text>
                       </>
                     )}
-                    {idx < hoveredRect.tokens!.length - 1 && (
+                    {idx < (hoveredRect.tokens?.length ?? 0) - 1 && (
                       <Box w="1px" h="10px" bg="whiteAlpha.400" mx={2} />
                     )}
                   </HStack>
@@ -413,20 +497,26 @@ export const StudioView = ({
         </Box>
       )}
 
-      {/* Inline Token Editor (click-to-edit in Inspect Mode) */}
       {inlineEditor && (
-        <InlineTokenEditor
-          anchorRect={inlineEditor.anchorRect}
-          tokenNames={inlineEditor.tokenNames}
-          globalTokens={globalTokens}
-          onApplyOverride={(cssVar, value) =>
-            updateOverride({ [cssVar]: value }, `Inline edit: ${cssVar}`)
-          }
-          onClose={() => setInlineEditor(null)}
-        />
+        fullTokensLoading ? (
+          <Center position="fixed" inset={0} zIndex={9000} pointerEvents="none">
+            <Spinner size="lg" />
+          </Center>
+        ) : (
+          <Suspense fallback={null}>
+            <InlineTokenEditor
+              anchorRect={inlineEditor.anchorRect}
+              tokenNames={inlineEditor.tokenNames}
+              globalTokens={heavyToolTokens}
+              onApplyOverride={(cssVar, value) =>
+                updateOverride({ [cssVar]: value }, `Inline edit: ${cssVar}`)
+              }
+              onClose={() => setInlineEditor(null)}
+            />
+          </Suspense>
+        )
       )}
 
-      {/* Studio Toolbar */}
       <Box
         className="studio-toolbar"
         position="sticky"
@@ -444,7 +534,6 @@ export const StudioView = ({
         alignItems="center"
         justifyContent="space-between"
       >
-        {/* Left: Brand + Project selector */}
         <HStack gap={3}>
           <Heading
             size="xs"
@@ -467,30 +556,49 @@ export const StudioView = ({
               Project
             </Text>
             <Box w="200px">
-              <AppSelectRoot
-                collection={projectCollection}
-                size="sm"
-                value={[selectedProject]}
-                onValueChange={(e) => onProjectChange(e.value[0])}
-              >
-                <SelectTrigger>
-                  <SelectValueText placeholder="Select Project" />
-                </SelectTrigger>
-                <SelectContent zIndex={2001}>
-                  {projectCollection.items.map((item) => (
-                    <SelectItem item={item} key={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </AppSelectRoot>
+              {manifest ? (
+                <AppSelectRoot
+                  collection={projectCollection}
+                  size="sm"
+                  value={[selectedProject]}
+                  onValueChange={(e) => onProjectChange(e.value[0])}
+                >
+                  <SelectTrigger>
+                    <SelectValueText placeholder="Select Project" />
+                  </SelectTrigger>
+                  <SelectContent zIndex={2001}>
+                    {projectCollection.items.map((item) => (
+                      <SelectItem item={item} key={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </AppSelectRoot>
+              ) : (
+                <Box
+                  h="32px"
+                  px={3}
+                  display="flex"
+                  alignItems="center"
+                  border="1px solid"
+                  borderColor="gray.200"
+                  borderRadius="md"
+                  bg="white"
+                >
+                  <Text fontSize="11px" color="gray.500">
+                    {manifestLoading
+                      ? "Loading projects…"
+                      : manifestError
+                        ? "Manifest unavailable"
+                        : "Projects unavailable"}
+                  </Text>
+                </Box>
+              )}
             </Box>
           </HStack>
         </HStack>
 
-        {/* Right: Actions */}
         <HStack gap={2}>
-          {/* Visual Lab button */}
           <Button
             size="xs"
             variant="outline"
@@ -506,7 +614,6 @@ export const StudioView = ({
             Visual Lab
           </Button>
 
-          {/* Inspect Mode button */}
           <Button
             size="xs"
             variant={isInspectMode ? "solid" : "outline"}
@@ -525,7 +632,6 @@ export const StudioView = ({
         </HStack>
       </Box>
 
-      {/* Template Tab Bar */}
       <Box
         className="studio-toolbar"
         position="sticky"
@@ -573,7 +679,6 @@ export const StudioView = ({
         </HStack>
       </Box>
 
-      {/* Inspect Mode Active Banner */}
       {isInspectMode && (
         <Box
           bg="blue.500"
@@ -608,7 +713,6 @@ export const StudioView = ({
         </Box>
       )}
 
-      {/* Overlays */}
       {activeTool === "manager" && manifest && (
         <Portal>
           <Box
@@ -628,14 +732,16 @@ export const StudioView = ({
                 <LuX />
               </IconButton>
             </Box>
-            <TokenViewer
-              manifest={manifest}
-              selectedProject={selectedProject}
-              onProjectChange={onProjectChange}
-              onEnterStudio={() => setActiveTool(null)}
-              overrides={overrides}
-              updateOverride={updateOverride}
-            />
+            <Suspense fallback={overlayFallback}>
+              <TokenViewer
+                manifest={manifest}
+                selectedProject={selectedProject}
+                onProjectChange={onProjectChange}
+                onEnterStudio={() => setActiveTool(null)}
+                overrides={overrides}
+                updateOverride={updateOverride}
+              />
+            </Suspense>
           </Box>
         </Portal>
       )}
@@ -649,7 +755,6 @@ export const StudioView = ({
             bg="blackAlpha.500"
             onClick={() => setActiveTool(null)}
           >
-            {/* Popover Container */}
             <div
               ref={popoverRef}
               style={{
@@ -740,40 +845,52 @@ export const StudioView = ({
                   position="relative"
                 >
                   <Box h="full" w="full">
-                    <FloatingLab
-                      variant="static"
-                      manifest={manifest}
-                      projectPath={manifest?.projects[selectedProject]?.path}
-                      clientId={
-                        manifest?.projects[selectedProject]?.client || ""
-                      }
-                      projectId={
-                        manifest?.projects[selectedProject]?.project || ""
-                      }
-                      overrides={overrides}
-                      updateOverride={updateOverride}
-                      onReset={onReset}
-                      hasOverrides={Object.keys(overrides).length > 0}
-                      undo={undo}
-                      redo={redo}
-                      canUndo={canUndo}
-                      canRedo={canRedo}
-                      globalTokens={globalTokens}
-                      filteredIds={inspectedTokens}
-                      onClearFilter={() => onInspectChange(undefined)}
-                      onProjectSelect={onProjectChange}
-                      recentProjects={[]}
-                      popoverContainer={popoverRef}
-                    />
+                    {fullTokensLoading ? (
+                      overlayFallback
+                    ) : (
+                      <Suspense fallback={overlayFallback}>
+                        <FloatingLab
+                          variant="static"
+                          manifest={manifest}
+                          projectPath={manifest?.projects[selectedProject]?.path}
+                          clientId={
+                            manifest?.projects[selectedProject]?.client || ""
+                          }
+                          projectId={
+                            manifest?.projects[selectedProject]?.project || ""
+                          }
+                          overrides={overrides}
+                          updateOverride={updateOverride}
+                          onReset={onReset}
+                          hasOverrides={Object.keys(overrides).length > 0}
+                          undo={undo}
+                          redo={redo}
+                          canUndo={canUndo}
+                          canRedo={canRedo}
+                          globalTokens={heavyToolTokens}
+                          filteredIds={inspectedTokens}
+                          onClearFilter={() => onInspectChange(undefined)}
+                          onProjectSelect={onProjectChange}
+                          recentProjects={[]}
+                          popoverContainer={popoverRef}
+                        />
+                      </Suspense>
+                    )}
                   </Box>
                 </Tabs.Content>
 
                 <Tabs.Content value="commit" flex={1} overflowY="auto" p={6}>
-                  <CommitCenter
-                    overrides={overrides as Record<string, string | number>}
-                    globalTokens={globalTokens}
-                    onCommitSuccess={onReset}
-                  />
+                  {fullTokensLoading ? (
+                    overlayFallback
+                  ) : (
+                    <Suspense fallback={overlayFallback}>
+                      <CommitCenter
+                        overrides={overrides as Record<string, string | number>}
+                        globalTokens={heavyToolTokens}
+                        onCommitSuccess={onReset}
+                      />
+                    </Suspense>
+                  )}
                 </Tabs.Content>
               </Tabs.Root>
             </Box>
@@ -781,12 +898,39 @@ export const StudioView = ({
         </Portal>
       )}
 
-      {/* Template Preview Area */}
       <Box
         className={isInspectMode ? "studio-inspect-mode" : ""}
         position="relative"
       >
-        {/* Empty state when no tokens loaded */}
+        {tokensLoading && (
+          <Box
+            position="absolute"
+            top={3}
+            right={4}
+            zIndex={100}
+            bg="blue.50"
+            border="1px solid"
+            borderColor="blue.200"
+            borderRadius="lg"
+            px={3}
+            py={1.5}
+            display="flex"
+            alignItems="center"
+            gap={2}
+          >
+            <Box
+              w="6px"
+              h="6px"
+              borderRadius="full"
+              bg="blue.400"
+              flexShrink={0}
+            />
+            <Text fontSize="11px" color="blue.700" fontWeight="600">
+              Loading token preview…
+            </Text>
+          </Box>
+        )}
+
         {hasNoTokens && (
           <Box
             position="absolute"
@@ -816,13 +960,7 @@ export const StudioView = ({
           </Box>
         )}
 
-        {template === "unified" && <UnifiedStudio data={mockData} />}
-        {template === "catalog" && <ComponentCatalog />}
-        {template === "atlas" && <StyleAtlas data={mockData} />}
-        {template === "landing" && <LandingPage data={mockData} />}
-        {template === "dashboard" && <Dashboard data={mockData} />}
-        {template === "ecommerce" && <ProductDetail data={mockData} />}
-        {template === "blog" && <BlogPost data={mockData} />}
+        {renderTemplate()}
       </Box>
     </Box>
   );

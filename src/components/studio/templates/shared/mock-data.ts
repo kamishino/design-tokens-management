@@ -1,5 +1,3 @@
-import { faker } from '@faker-js/faker';
-
 export interface PricingTier {
   name: string;
   price: string;
@@ -24,6 +22,12 @@ export interface Review {
   date: string;
 }
 
+export interface RelatedProduct {
+  name: string;
+  price: string;
+  image: string;
+}
+
 export interface StudioMockData {
   product: {
     name: string;
@@ -41,6 +45,7 @@ export interface StudioMockData {
     };
     specs: Array<{ label: string; value: string }>;
     reviews: Review[];
+    relatedProducts: RelatedProduct[];
   };
   dashboard: {
     totalRevenue: string;
@@ -51,7 +56,7 @@ export interface StudioMockData {
       id: string;
       user: string;
       amount: string;
-      status: 'success' | 'pending' | 'failed';
+      status: "success" | "pending" | "failed";
       date: string;
     }>;
     statsHistory: number[];
@@ -68,93 +73,162 @@ export interface StudioMockData {
   testimonials: Testimonial[];
 }
 
-export const generateStudioMockData = (): StudioMockData => {
-  return {
-    product: {
-      name: faker.commerce.productName(),
-      description: faker.commerce.productDescription(),
-      price: `$${faker.commerce.price({ min: 100, max: 1000 })}`,
-      oldPrice: `$${faker.commerce.price({ min: 1100, max: 2000 })}`,
-      category: faker.commerce.department(),
-      image: faker.image.url({ width: 800, height: 800 }),
-      rating: faker.number.float({ min: 3.5, max: 5, fractionDigits: 1 }),
-      reviewsCount: faker.number.int({ min: 10, max: 500 }),
-      tags: [faker.commerce.productAdjective(), faker.commerce.productMaterial()],
-      variants: {
-        colors: [faker.color.rgb(), faker.color.rgb(), faker.color.rgb()],
-        sizes: ['XS', 'S', 'M', 'L', 'XL']
-      },
-      specs: [
-        { label: "Material", value: faker.commerce.productMaterial() },
-        { label: "Weight", value: `${faker.number.float({ min: 0.5, max: 5, fractionDigits: 1 })} kg` },
-        { label: "Dimensions", value: `${faker.number.int({ min: 10, max: 50 })} x ${faker.number.int({ min: 10, max: 50 })} cm` },
-        { label: "Origin", value: faker.location.country() }
-      ],
-      reviews: Array.from({ length: 3 }).map(() => ({
-        user: faker.person.fullName(),
-        rating: faker.number.int({ min: 4, max: 5 }),
-        comment: faker.lorem.sentence(),
-        date: faker.date.recent().toLocaleDateString()
-      }))
+const STATIC_STUDIO_MOCK_DATA: StudioMockData = {
+  product: {
+    name: "Aster Monitor Stand",
+    description:
+      "A modular aluminum stand designed for focused desks, cable discipline, and a cleaner product workspace.",
+    price: "$329",
+    oldPrice: "$449",
+    category: "Workspace",
+    image:
+      "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80",
+    rating: 4.8,
+    reviewsCount: 128,
+    tags: ["Modular", "Aluminum"],
+    variants: {
+      colors: ["#0F172A", "#D97706", "#E2E8F0"],
+      sizes: ["XS", "S", "M", "L", "XL"],
     },
-    dashboard: {
-      totalRevenue: `$${faker.finance.amount({ min: 10000, max: 100000, symbol: '' })}`,
-      activeUsers: faker.number.int({ min: 500, max: 5000 }),
-      conversionRate: `${faker.number.float({ min: 1, max: 5, fractionDigits: 2 })}%`,
-      salesCount: faker.number.int({ min: 100, max: 1000 }),
-      recentTransactions: Array.from({ length: 8 }).map(() => ({
-        id: faker.string.alphanumeric(8).toUpperCase(),
-        user: faker.person.fullName(),
-        amount: `$${faker.finance.amount()}`,
-        status: faker.helpers.arrayElement(['success', 'pending', 'failed']),
-        date: faker.date.recent().toLocaleDateString(),
-      })),
-      statsHistory: Array.from({ length: 12 }).map(() => faker.number.int({ min: 20, max: 100 })),
-      topProducts: Array.from({ length: 4 }).map(() => ({
-        name: faker.commerce.productName(),
-        sales: faker.number.int({ min: 50, max: 500 }),
-        growth: `+${faker.number.int({ min: 5, max: 30 })}%`
-      }))
-    },
-    brand: {
-      name: faker.company.name(),
-      tagline: faker.company.catchPhrase(),
-      heroTitle: faker.company.catchPhrase(),
-      heroDesc: faker.lorem.paragraph(),
-      logo: faker.image.url({ width: 40, height: 40 }),
-    },
-    pricing: [
-      {
-        name: "Starter",
-        price: "$0",
-        interval: "month",
-        description: "Perfect for hobbyists and small projects.",
-        features: ["3 Projects", "Basic Tokens", "Community Support"],
-        isPopular: false
-      },
-      {
-        name: "Professional",
-        price: "$49",
-        interval: "month",
-        description: "Advanced features for scaling teams.",
-        features: ["Unlimited Projects", "Full Lineage", "Priority Support", "Custom Exports"],
-        isPopular: true
-      },
-      {
-        name: "Enterprise",
-        price: "$199",
-        interval: "month",
-        description: "Total control for large organizations.",
-        features: ["SSO & Security", "Multi-tenant", "Dedicated Manager", "White-labeling"],
-        isPopular: false
-      }
+    specs: [
+      { label: "Material", value: "Brushed aluminum" },
+      { label: "Weight", value: "2.4 kg" },
+      { label: "Dimensions", value: "48 x 22 cm" },
+      { label: "Origin", value: "Japan" },
     ],
-    testimonials: Array.from({ length: 3 }).map(() => ({
-      user: faker.person.fullName(),
-      role: faker.person.jobTitle(),
-      company: faker.company.name(),
-      content: faker.lorem.sentence(),
-      avatar: faker.image.avatar()
-    }))
-  };
+    reviews: [
+      {
+        user: "Minh Tran",
+        rating: 5,
+        comment: "Solid build, great proportions, and the finish looks premium in person.",
+        date: "4/2/2026",
+      },
+      {
+        user: "Dana Lewis",
+        rating: 4,
+        comment: "Cleans up the desk immediately. I wish the accessory tray was a little deeper.",
+        date: "3/26/2026",
+      },
+      {
+        user: "Priya Nair",
+        rating: 5,
+        comment: "The stand feels intentional and stable. It made the whole setup look more expensive.",
+        date: "3/18/2026",
+      },
+    ],
+    relatedProducts: [
+      {
+        name: "Mora Laptop Dock",
+        price: "$189",
+        image:
+          "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=800&q=80",
+      },
+      {
+        name: "Frame Desk Shelf",
+        price: "$149",
+        image:
+          "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=800&q=80",
+      },
+      {
+        name: "Orbit Cable Tray",
+        price: "$79",
+        image:
+          "https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&w=800&q=80",
+      },
+      {
+        name: "Canvas Desk Mat",
+        price: "$59",
+        image:
+          "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=800&q=80",
+      },
+    ],
+  },
+  dashboard: {
+    totalRevenue: "$84,260",
+    activeUsers: 2480,
+    conversionRate: "3.84%",
+    salesCount: 642,
+    recentTransactions: [
+      { id: "A91K2LM8", user: "Nina Patel", amount: "$420", status: "success", date: "4/11/2026" },
+      { id: "B72XZP10", user: "Leo Martin", amount: "$215", status: "pending", date: "4/11/2026" },
+      { id: "C10QWERT", user: "Sofia Kim", amount: "$890", status: "success", date: "4/10/2026" },
+      { id: "D55MNPL3", user: "Omar Ali", amount: "$164", status: "failed", date: "4/10/2026" },
+      { id: "E8JK20PQ", user: "Anna Ross", amount: "$305", status: "success", date: "4/9/2026" },
+      { id: "F2RT61UV", user: "Ethan Cole", amount: "$512", status: "pending", date: "4/9/2026" },
+      { id: "G41LMN27", user: "Maya Chen", amount: "$128", status: "success", date: "4/8/2026" },
+      { id: "H83ZXCV9", user: "Ravi Shah", amount: "$675", status: "success", date: "4/8/2026" },
+    ],
+    statsHistory: [28, 35, 31, 44, 52, 61, 58, 67, 72, 69, 81, 88],
+    topProducts: [
+      { name: "Aster Monitor Stand", sales: 312, growth: "+18%" },
+      { name: "Mora Laptop Dock", sales: 244, growth: "+12%" },
+      { name: "Frame Desk Shelf", sales: 191, growth: "+9%" },
+      { name: "Orbit Cable Tray", sales: 156, growth: "+7%" },
+    ],
+  },
+  brand: {
+    name: "Northstar",
+    tagline: "Design systems without drift",
+    heroTitle: "Ship faster with a token workflow your team can trust",
+    heroDesc:
+      "Northstar keeps design tokens predictable across apps, brands, and exports so product teams can move without hand-editing JSON.",
+    logo:
+      "https://images.unsplash.com/photo-1525547719571-a2d4ac8945e2?auto=format&fit=crop&w=80&q=80",
+  },
+  pricing: [
+    {
+      name: "Starter",
+      price: "$0",
+      interval: "month",
+      description: "For solo builders testing a small token library.",
+      features: ["3 projects", "Basic exports", "Community support"],
+      isPopular: false,
+    },
+    {
+      name: "Professional",
+      price: "$49",
+      interval: "month",
+      description: "For product teams managing multiple brands and previews.",
+      features: [
+        "Unlimited projects",
+        "Live lineage",
+        "Advanced exports",
+        "Priority support",
+      ],
+      isPopular: true,
+    },
+    {
+      name: "Enterprise",
+      price: "$199",
+      interval: "month",
+      description: "For organizations standardizing tokens across teams.",
+      features: ["SSO", "Workspace controls", "Dedicated support", "Custom rollout"],
+      isPopular: false,
+    },
+  ],
+  testimonials: [
+    {
+      user: "Carmen Vega",
+      role: "Design Systems Lead",
+      company: "Lattice",
+      content: "We finally stopped reconciling token drift by hand. The preview workflow made adoption much easier.",
+      avatar: "https://i.pravatar.cc/80?img=32",
+    },
+    {
+      user: "Jon Park",
+      role: "Frontend Architect",
+      company: "Spruce",
+      content: "The export path is boring in the best way. It removed a category of release mistakes for us.",
+      avatar: "https://i.pravatar.cc/80?img=12",
+    },
+    {
+      user: "Aisha Bello",
+      role: "Product Designer",
+      company: "Atlas Health",
+      content: "The visual lab made token reviews concrete. Stakeholders could see the system shift in real time.",
+      avatar: "https://i.pravatar.cc/80?img=45",
+    },
+  ],
 };
+
+export const generateStudioMockData = (): StudioMockData => STATIC_STUDIO_MOCK_DATA;

@@ -7,7 +7,7 @@ import {
   lazy,
   Suspense,
 } from "react";
-import { useGlobalTokens } from "../../hooks/useGlobalTokens";
+import { useBootstrapTokens } from "../../hooks/useBootstrapTokens";
 import { useCommandPalette } from "../../hooks/useCommandPalette";
 import { groupTokensByFile } from "../../utils/token-grouping";
 import { WorkspaceHeader } from "./WorkspaceHeader";
@@ -253,7 +253,9 @@ function resolvePresetForViewport(preset: WorkspacePreset): ResolvedWorkspacePre
 }
 
 interface WorkspaceLayoutProps {
-  manifest: Manifest;
+  manifest: Manifest | null;
+  manifestLoading: boolean;
+  manifestError: boolean;
   selectedProject: string;
   onProjectChange: (val: string) => void;
   onManifestRefresh?: () => Promise<void> | void;
@@ -272,6 +274,8 @@ interface WorkspaceLayoutProps {
 
 export const WorkspaceLayout = ({
   manifest,
+  manifestLoading,
+  manifestError,
   selectedProject,
   onProjectChange,
   onManifestRefresh,
@@ -289,7 +293,10 @@ export const WorkspaceLayout = ({
     getWorkspacePresetById(initialPresetId),
   );
 
-  const { globalTokens, refresh } = useGlobalTokens();
+  const { globalTokens, loading: tokensLoading, refresh } = useBootstrapTokens({
+    manifest,
+    selectedProject,
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [workspacePreset, setWorkspacePreset] =
@@ -524,6 +531,8 @@ export const WorkspaceLayout = ({
       {/* Header */}
       <WorkspaceHeader
         manifest={manifest}
+        manifestLoading={manifestLoading}
+        manifestError={manifestError}
         selectedProject={selectedProject}
         hasOverrides={hasOverrides}
         onOpenExport={handleExport}
@@ -544,6 +553,7 @@ export const WorkspaceLayout = ({
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
         onToggleInspector={() => setInspectorVisible((v) => !v)}
         onOpenGlobalBackups={() => setIsGlobalBackupDrawerOpen(true)}
+        exportDisabled={!manifest}
       />
 
       {/* Main Content */}
@@ -615,6 +625,8 @@ export const WorkspaceLayout = ({
                 <Box h="calc(100% - 28px)" overflowY="auto">
                   <FileExplorer
                     manifest={manifest}
+                    manifestLoading={manifestLoading}
+                    manifestError={manifestError}
                     context={activePanel}
                     activePath={selectedProject}
                     onSelect={(_, key) => onProjectChange(key)}
@@ -633,6 +645,7 @@ export const WorkspaceLayout = ({
               <TokenTree
                 semanticTokens={semanticTokens}
                 foundationTokens={foundationTokens}
+                loading={tokensLoading}
                 searchTerm={searchTerm}
                 onSearchChange={setSearchTerm}
                 editMode={true}
@@ -665,7 +678,10 @@ export const WorkspaceLayout = ({
         <Box flex={1} h="full" overflow="auto" bg="gray.50">
           <StudioView
             manifest={manifest}
+            manifestLoading={manifestLoading}
+            manifestError={manifestError}
             globalTokens={globalTokens}
+            tokensLoading={tokensLoading}
             selectedProject={selectedProject}
             onProjectChange={onProjectChange}
             onOpenDocs={() => {}}
@@ -755,7 +771,6 @@ export const WorkspaceLayout = ({
           isOpen={isExportModalOpen}
           onClose={() => setIsExportModalOpen(false)}
           manifest={manifest}
-          globalTokens={globalTokens}
           overrides={overrides}
         />
       </Suspense>

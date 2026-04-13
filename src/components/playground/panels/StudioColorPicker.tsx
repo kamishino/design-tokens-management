@@ -30,11 +30,8 @@ import { PrecisionSlider } from "../../ui/precision-slider";
 import { useColorSync } from "../../../hooks/useColorSync";
 import { useRecentColors } from "../../../hooks/useRecentColors";
 import { hslToHex, oklchToHex } from "../../../utils/colors";
+import { fetchTokenJson } from "../../../utils/token-data";
 import { LuPencil } from "react-icons/lu";
-
-const baseColorModules = import.meta.glob("/tokens/global/base/colors.json", {
-  eager: true,
-});
 
 interface BaseColorLeaf {
   $value?: string;
@@ -44,8 +41,6 @@ interface BaseColorLeaf {
 interface BaseColorFile {
   color: Record<string, Record<string, BaseColorLeaf>>;
 }
-
-const baseColors = Object.values(baseColorModules)[0] as BaseColorFile;
 
 interface StudioColorPickerProps {
   color: string;
@@ -68,10 +63,34 @@ export const StudioColorPicker = memo(
     const { addColor } = useRecentColors(20);
     const [search, setSearch] = useState("");
     const [hexInput, setHexInput] = useState(color.toUpperCase());
+    const [baseColors, setBaseColors] = useState<BaseColorFile | null>(null);
 
     useEffect(() => {
       setHexInput(color.toUpperCase());
     }, [color]);
+
+    useEffect(() => {
+      let cancelled = false;
+
+      const loadBaseColors = async () => {
+        try {
+          const nextBaseColors = await fetchTokenJson<BaseColorFile>(
+            "/tokens/global/base/colors.json",
+          );
+          if (!cancelled) {
+            setBaseColors(nextBaseColors);
+          }
+        } catch (error) {
+          console.error("Failed to load base colors", error);
+        }
+      };
+
+      void loadBaseColors();
+
+      return () => {
+        cancelled = true;
+      };
+    }, []);
 
     const contrast = getContrastMetrics(color, "#ffffff");
     const outOfGamut = coords?.oklch
@@ -116,6 +135,10 @@ export const StudioColorPicker = memo(
         [key: string]: ColorToken | ColorGroup | unknown;
       }
 
+      if (!baseColors) {
+        return flat;
+      }
+
       Object.entries(baseColors.color).forEach(([groupName, group]) => {
         const typedGroup = group as ColorGroup;
         if (
@@ -138,7 +161,7 @@ export const StudioColorPicker = memo(
         }
       });
       return flat;
-    }, []);
+    }, [baseColors]);
 
     const filteredSwatches = useMemo(
       () =>
