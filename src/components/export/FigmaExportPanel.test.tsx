@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FigmaExportPanel } from "./FigmaExportPanel";
 
-vi.mock("../ui/toaster", () => ({
+vi.mock("../ui/toaster-store", () => ({
   toaster: {
     success: vi.fn(),
     error: vi.fn(),

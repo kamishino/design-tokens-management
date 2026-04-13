@@ -22,7 +22,7 @@ import { NativeSelectRoot, NativeSelectField } from "../ui/native-select";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "../ui/popover";
 import { Button } from "../ui/button";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 import { extractReferences } from "../../utils/token-parser";
 import {
   resolveValueWithMap,
@@ -221,7 +221,7 @@ export const TokenEditModal = ({
     if (!value || type !== "color") return { isValid: false, status: "none" };
 
     const refs = extractReferences(value);
-    let terminalValue = value;
+    let terminalValue: string | null = value;
     let status = "literal";
     let message = "";
     let sourceFile = "";
@@ -232,10 +232,15 @@ export const TokenEditModal = ({
       const sourceToken = priorityMap.get(refTokenName);
 
       if (sourceToken) {
-        terminalValue = resolveValueWithMap(sourceToken, priorityMap);
+        const resolvedValue = resolveValueWithMap(sourceToken, priorityMap);
+        terminalValue =
+          typeof resolvedValue === "string" ? resolvedValue : null;
         status = "reference";
         sourceFile = sourceToken.sourceFile.split("/").pop() || "";
-        message = `Linked to: ${sourceFile} (${terminalValue})`;
+        message =
+          terminalValue !== null
+            ? `Linked to: ${sourceFile} (${terminalValue})`
+            : `Linked to: ${sourceFile}`;
       } else {
         return {
           isValid: false,
@@ -246,7 +251,7 @@ export const TokenEditModal = ({
     }
 
     // Validate if terminal value is a real color
-    const parsed = parse(terminalValue);
+    const parsed = terminalValue ? parse(terminalValue) : undefined;
     const isValid = parsed !== undefined;
 
     if (!isValid && status === "literal" && !value.includes("{")) {

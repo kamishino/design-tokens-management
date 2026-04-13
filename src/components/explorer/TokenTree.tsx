@@ -2,7 +2,8 @@ import { Box, VStack, Text, HStack, Badge, Input } from "@chakra-ui/react";
 import { useState, useMemo, useCallback } from "react";
 import { LuSearch, LuLayers, LuDatabase } from "react-icons/lu";
 import type { TokenDoc } from "../../utils/token-parser";
-import { TokenTreeNode, buildTokenTree } from "./TokenTreeNode";
+import { TokenTreeNode } from "./TokenTreeNode";
+import { buildTokenTree } from "./token-tree-model";
 
 interface TokenTreeProps {
   semanticTokens: TokenDoc[];

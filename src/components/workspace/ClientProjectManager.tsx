@@ -11,7 +11,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from "../ui/dialog";
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 import type { Manifest, Project } from "../../schemas/manifest";
 
 interface ClientProjectManagerProps {

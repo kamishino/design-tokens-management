@@ -1,5 +1,4 @@
 import { Text, VStack, createListCollection, Box, Table, HStack, Heading } from "@chakra-ui/react";
-import scaleData from '../../../../tokens/global/base/scale.json';
 import { useMemo, type RefObject } from 'react';
 import { AppSelectRoot } from "../../ui/AppSelect";
 import {
@@ -9,6 +8,20 @@ import {
   SelectValueText,
 } from "../../ui/select";
 import { PrecisionSlider } from "../../ui/precision-slider";
+
+const scaleModules = import.meta.glob("/tokens/global/base/scale.json", {
+  eager: true,
+});
+
+interface ScaleLeaf {
+  $value: string | number;
+}
+
+interface ScaleFile {
+  scale: Record<string, ScaleLeaf>;
+}
+
+const scaleData = Object.values(scaleModules)[0] as ScaleFile;
 
 interface TypeScaleSelectorProps {
   activeRatio: number;

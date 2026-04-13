@@ -17,7 +17,7 @@ import {
   LuTriangleAlert,
 } from "react-icons/lu";
 import { Button } from "../ui/button";
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 
 interface FigmaToken {
   $value: unknown;

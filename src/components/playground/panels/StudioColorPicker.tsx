@@ -26,12 +26,26 @@ import {
   useDebounceCallback,
 } from "../../../hooks/useRafCallback";
 import { isOutofGamut, getContrastMetrics } from "../../../utils/colors";
-import baseColors from "../../../../tokens/global/base/colors.json";
 import { PrecisionSlider } from "../../ui/precision-slider";
 import { useColorSync } from "../../../hooks/useColorSync";
 import { useRecentColors } from "../../../hooks/useRecentColors";
 import { hslToHex, oklchToHex } from "../../../utils/colors";
 import { LuPencil } from "react-icons/lu";
+
+const baseColorModules = import.meta.glob("/tokens/global/base/colors.json", {
+  eager: true,
+});
+
+interface BaseColorLeaf {
+  $value?: string;
+  value?: string;
+}
+
+interface BaseColorFile {
+  color: Record<string, Record<string, BaseColorLeaf>>;
+}
+
+const baseColors = Object.values(baseColorModules)[0] as BaseColorFile;
 
 interface StudioColorPickerProps {
   color: string;
@@ -515,7 +529,7 @@ export const StudioColorPicker = memo(
             </Box>
           </Popover.Trigger>
           <Portal container={containerRef}>
-            <Popover.Positioner style={{ zIndex: "9999 !important" as any }}>
+            <Popover.Positioner zIndex={9999}>
               <Popover.Content
                 borderRadius="xl"
                 boxShadow="2xl"

@@ -1,4 +1,4 @@
-import type { TokenDoc } from "./token-parser";
+import type { TokenDoc, TokenValue } from "./token-parser";
 
 /**
  * Post-processes a flat list of tokens to build a dependency graph.
@@ -114,7 +114,7 @@ export const resolveTerminalValue = (
   token: TokenDoc,
   nameMap: Map<string, TokenDoc[]>,
   depth = 0,
-): any => {
+): TokenValue => {
   if (depth > 10 || token.references.length === 0) {
     return token.value;
   }
@@ -154,7 +154,7 @@ export const resolveValueWithMap = (
   token: TokenDoc,
   tokenMap: Map<string, TokenDoc>,
   depth = 0,
-): any => {
+): TokenValue => {
   if (depth > 10 || token.references.length === 0) {
     return token.value;
   }

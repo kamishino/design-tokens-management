@@ -1,14 +1,24 @@
-import { useState, useEffect, useCallback } from "react";
-import { Spinner, Center, Text } from "@chakra-ui/react";
+import { useState, useEffect, useCallback, use } from "react";
+import { Center, Text } from "@chakra-ui/react";
 import type { Manifest } from "./schemas/manifest";
 import { useTokenLoader } from "./hooks/useTokenLoader";
 import { usePersistentPlayground } from "./hooks/usePersistentPlayground";
 import { WorkspaceLayout } from "./components/workspace/WorkspaceLayout";
 
+async function fetchManifest(): Promise<Manifest | null> {
+  try {
+    const response = await fetch("/tokens/manifest.json");
+    const data = (await response.json()) as Manifest;
+    return data;
+  } catch (error) {
+    console.error("Failed to load manifest:", error);
+    return null;
+  }
+}
+
 function App() {
-  const [manifest, setManifest] = useState<Manifest | null>(null);
+  const [manifestPromise, setManifestPromise] = useState(() => fetchManifest());
   const [selectedProject, setSelectedProject] = useState<string>("");
-  const [loading, setLoading] = useState(true);
   const [, setRecentProjects] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem("kami_recent_projects");
@@ -50,31 +60,16 @@ function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [undo, redo]);
 
-  // Fetch manifest
-  const loadManifest = useCallback(async () => {
-    try {
-      const response = await fetch("/tokens/manifest.json");
-      const data = (await response.json()) as Manifest;
-      setManifest(data);
-    } catch (error) {
-      console.error("Failed to load manifest:", error);
-    }
-  }, []);
+  const manifest = use(manifestPromise);
 
-  useEffect(() => {
-    setLoading(true);
-    loadManifest().finally(() => setLoading(false));
-  }, [loadManifest]);
+  const loadManifest = useCallback(async () => {
+    const nextManifestPromise = fetchManifest();
+    setManifestPromise(nextManifestPromise);
+    await nextManifestPromise;
+  }, []);
 
   const currentPath = manifest?.projects[selectedProject]?.path;
   useTokenLoader(currentPath);
-
-  if (loading)
-    return (
-      <Center h="100vh">
-        <Spinner size="xl" />
-      </Center>
-    );
 
   if (!manifest)
     return (

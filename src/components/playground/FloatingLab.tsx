@@ -11,7 +11,7 @@ import {
   useBreakpointValue,
   Tabs,
   SimpleGrid,
-  Heading
+  Heading,
 } from "@chakra-ui/react";
 import { useMemo, useCallback } from "react";
 
@@ -28,7 +28,7 @@ import type { TokenDoc } from "../../utils/token-parser";
 import { LuScanEye, LuX, LuLayoutGrid, LuHistory, LuPalette, LuType } from "react-icons/lu";
 import type { Manifest } from "../../schemas/manifest";
 
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 
 interface FloatingLabProps {
   manifest?: Manifest | null;
@@ -55,6 +55,37 @@ interface FloatingLabProps {
   popoverContainer?: React.RefObject<HTMLElement | null>;
 }
 
+interface LabDerivedProps {
+  hFont: string;
+  bFont: string;
+  cFont: string;
+  scaleRatio: number;
+  baseSize: number;
+  updateOverride: NonNullable<FloatingLabProps["updateOverride"]>;
+  globalTokens: TokenDoc[];
+  filteredIds?: string[];
+  onClearFilter?: FloatingLabProps["onClearFilter"];
+  onReset?: NonNullable<FloatingLabProps["onReset"]>;
+  hasOverrides: boolean;
+  undo?: NonNullable<FloatingLabProps["undo"]>;
+  redo?: NonNullable<FloatingLabProps["redo"]>;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  getEffectiveValue: (
+    cssVar: string,
+    tokenKey: string,
+    fallback: string | number,
+  ) => string;
+  handleFontSelect: (family: string, role: string) => void;
+  handleApply: () => Promise<void>;
+}
+
+type LabDashboardProps = FloatingLabProps & LabDerivedProps;
+
+interface LabFloatingBarContentProps extends LabDashboardProps {
+  getShortName: (stack: string) => string;
+}
+
 const SEMANTIC_CHANNELS = [
   { id: "primary", variable: "--brandPrimary", label: "Primary" },
   { id: "secondary", variable: "--brandSecondary", label: "Secondary" },
@@ -72,9 +103,15 @@ export const FloatingLab = (props: FloatingLabProps) => {
     projectPath = "",
     overrides = {},
     updateOverride = () => {},
+    undo,
+    redo,
+    canUndo = false,
+    canRedo = false,
     globalTokens = [],
     filteredIds,
     onClearFilter,
+    onReset = () => {},
+    hasOverrides = false,
     variant = 'floating',
     popoverContainer,
   } = props;
@@ -138,6 +175,26 @@ export const FloatingLab = (props: FloatingLabProps) => {
   const cFont = getEffectiveValue("--fontFamilyCode", "font.family.mono", "IBM Plex Mono, monospace");
   const scaleRatio = Number(getEffectiveValue("--typographyConfigScaleRatio", "typography.config.scale-ratio", 1.25));
   const baseSize = parseFloat(getEffectiveValue("--fontSizeRoot", "font.size.root", 16));
+  const sharedDerivedProps: LabDerivedProps = {
+    hFont,
+    bFont,
+    cFont,
+    scaleRatio,
+    baseSize,
+    updateOverride,
+    globalTokens,
+    filteredIds,
+    onClearFilter,
+    onReset,
+    hasOverrides,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    getEffectiveValue,
+    handleFontSelect,
+    handleApply,
+  };
 
   // --- HOME SCREEN (No Project Selected) ---
   if (!projectId) {
@@ -185,14 +242,15 @@ export const FloatingLab = (props: FloatingLabProps) => {
   if (variant === 'static') {
     return (
       <LabDashboard 
-        {...props}
+        manifest={manifest}
+        recentProjects={recentProjects}
+        onProjectSelect={onProjectSelect}
+        projectId={projectId}
+        projectPath={projectPath}
+        overrides={overrides}
+        variant={variant}
         popoverContainer={popoverContainer}
-        // Pass derived values
-        hFont={hFont} bFont={bFont} cFont={cFont}
-        scaleRatio={scaleRatio} baseSize={baseSize}
-        getEffectiveValue={getEffectiveValue}
-        handleFontSelect={handleFontSelect}
-        handleApply={handleApply}
+        {...sharedDerivedProps}
       />
     );
   }
@@ -208,7 +266,18 @@ export const FloatingLab = (props: FloatingLabProps) => {
           </HStack>
         )}
         <Box position="relative" zIndex={1000} bg="rgba(255, 255, 255, 0.9)" backdropFilter="blur(15px)" p={2} px={6} borderRadius={filteredIds ? "b-2xl" : "full"} boxShadow="2xl" border="1px solid" borderColor="gray.200" w="fit-content" maxW="95vw">
-          <LabFloatingBarContent {...props} hFont={hFont} bFont={bFont} cFont={cFont} scaleRatio={scaleRatio} baseSize={baseSize} getEffectiveValue={getEffectiveValue} handleFontSelect={handleFontSelect} getShortName={getShortName} handleApply={handleApply} />
+          <LabFloatingBarContent
+            manifest={manifest}
+            recentProjects={recentProjects}
+            onProjectSelect={onProjectSelect}
+            projectId={projectId}
+            projectPath={projectPath}
+            overrides={overrides}
+            variant={variant}
+            popoverContainer={popoverContainer}
+            {...sharedDerivedProps}
+            getShortName={getShortName}
+          />
         </Box>
       </VStack>
     </Portal>
@@ -217,12 +286,12 @@ export const FloatingLab = (props: FloatingLabProps) => {
 
 // --- SUB-COMPONENTS ---
 
-const LabDashboard = (props: any) => {
+const LabDashboard = (props: LabDashboardProps) => {
   const { 
     updateOverride, getEffectiveValue, handleFontSelect, 
     scaleRatio, baseSize, hFont, bFont, cFont, onReset, undo, redo, 
     canUndo, canRedo, handleApply, hasOverrides, popoverContainer,
-    filteredIds, onClearFilter
+    filteredIds = [], onClearFilter
   } = props;
 
   return (
@@ -240,7 +309,7 @@ const LabDashboard = (props: any) => {
       </Tabs.List>
 
       <Box flex={1} h="full" overflowY="auto" bg="white" p={8} position="relative">
-        {filteredIds && filteredIds.length > 0 && (
+        {filteredIds.length > 0 && (
           <HStack 
             position="sticky" top={-8} left={0} right={0} zIndex={10} 
             bg="blue.600" color="white" px={4} py={2} mx={-8} mb={6}
@@ -338,8 +407,27 @@ const LabDashboard = (props: any) => {
   );
 }
 
-const LabFloatingBarContent = (props: any) => {
-  const { getShortName, hFont, bFont, cFont, scaleRatio, baseSize, updateOverride, getEffectiveValue, handleFontSelect, onReset, hasOverrides, undo, redo, canUndo, canRedo, globalTokens, filteredIds, handleApply } = props;
+const LabFloatingBarContent = (props: LabFloatingBarContentProps) => {
+  const {
+    getShortName,
+    hFont,
+    bFont,
+    cFont,
+    scaleRatio,
+    baseSize,
+    updateOverride,
+    getEffectiveValue,
+    handleFontSelect,
+    onReset,
+    hasOverrides,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    globalTokens = [],
+    filteredIds = [],
+    handleApply,
+  } = props;
   
   return (
     <HStack gap={{ base: 2, md: 4 }} h="52px">
@@ -357,7 +445,7 @@ const LabFloatingBarContent = (props: any) => {
           return (
             <Popover.Root key={channel.id} positioning={{ placement: "top", gutter: 12 }} lazyMount unmountOnExit>
               <Popover.Trigger asChild>
-                <HStack gap={2} cursor="pointer" p={1} pl={2} borderRadius="full" _hover={{ bg: "gray.100" }} bg={filteredIds && filteredIds.some((id: string) => id.includes(channel.id)) ? "blue.50" : "transparent"} border={filteredIds && filteredIds.some((id: string) => id.includes(channel.id)) ? "1px solid" : "none"} borderColor="blue.200">
+                <HStack gap={2} cursor="pointer" p={1} pl={2} borderRadius="full" _hover={{ bg: "gray.100" }} bg={filteredIds.some((id: string) => id.includes(channel.id)) ? "blue.50" : "transparent"} border={filteredIds.some((id: string) => id.includes(channel.id)) ? "1px solid" : "none"} borderColor="blue.200">
                   <Box w={{ base: "16px", md: "24px" }} h={{ base: "16px", md: "24px" }} bg={activeColor} borderRadius="full" border="2px solid white" boxShadow="xs" />
                   <VStack align="start" gap={0}>
                     <Text fontSize="8px" fontWeight="bold" color="gray.400" textTransform="uppercase">{channel.label}</Text>

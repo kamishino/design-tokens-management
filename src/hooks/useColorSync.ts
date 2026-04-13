@@ -1,65 +1,58 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
-import { hexToHsl, hslToHex, hexToOklch, oklchToHex } from '../utils/colors';
+import { useState, useCallback, useMemo } from "react";
+import {
+  hexToHsl,
+  hslToHex,
+  hexToOklch,
+  oklchToHex,
+  type HslCoords,
+  type OklchCoords,
+} from "../utils/colors";
 
 export interface ColorCoordinates {
   hex: string;
-  hsl: { h: number; s: number; l: number };
-  oklch: { l: number; c: number; h: number };
+  hsl: HslCoords;
+  oklch: OklchCoords;
 }
 
 export const useColorSync = (initialColor: string) => {
-  const [coords, setCoords] = useState<ColorCoordinates>(() => ({
-    hex: initialColor,
-    hsl: hexToHsl(initialColor),
-    oklch: hexToOklch(initialColor)
-  }));
+  const [draftHex, setDraftHex] = useState(initialColor);
+  const [draftSourceHex, setDraftSourceHex] = useState(initialColor);
+  const normalizedInitialColor = initialColor.toLowerCase();
+  const normalizedDraftHex = draftHex.toLowerCase();
+  const normalizedDraftSourceHex = draftSourceHex.toLowerCase();
+  const hasExternalColorChange =
+    normalizedInitialColor !== normalizedDraftSourceHex &&
+    normalizedInitialColor !== normalizedDraftHex;
+  const activeHex = hasExternalColorChange ? initialColor : draftHex;
 
-  const lastOutput = useRef<string>(initialColor);
-
-  // Sync state only when EXTERNAL color prop changes significantly
-  // (Ignoring our own internal slider updates which might be clamped)
-  useEffect(() => {
-    if (initialColor.toLowerCase() !== lastOutput.current.toLowerCase()) {
-      lastOutput.current = initialColor;
-      setCoords({
-        hex: initialColor,
-        hsl: hexToHsl(initialColor),
-        oklch: hexToOklch(initialColor)
-      });
-    }
-  }, [initialColor]);
+  const coords = useMemo<ColorCoordinates>(
+    () => ({
+      hex: activeHex,
+      hsl: hexToHsl(activeHex),
+      oklch: hexToOklch(activeHex),
+    }),
+    [activeHex],
+  );
 
   const updateFromHex = useCallback((hex: string) => {
-    lastOutput.current = hex;
-    setCoords({
-      hex,
-      hsl: hexToHsl(hex),
-      oklch: hexToOklch(hex)
-    });
+    setDraftSourceHex(initialColor);
+    setDraftHex(hex);
     return hex;
-  }, []);
+  }, [initialColor]);
 
   const updateFromHSL = useCallback((h: number, s: number, l: number) => {
     const hex = hslToHex(h, s, l);
-    lastOutput.current = hex;
-    setCoords({
-      hex,
-      hsl: { h, s, l },
-      oklch: hexToOklch(hex)
-    });
+    setDraftSourceHex(initialColor);
+    setDraftHex(hex);
     return hex;
-  }, []);
+  }, [initialColor]);
 
   const updateFromOklch = useCallback((l: number, c: number, h: number) => {
     const hex = oklchToHex(l, c, h);
-    lastOutput.current = hex;
-    setCoords({
-      hex,
-      oklch: { l, c, h },
-      hsl: hexToHsl(hex)
-    });
+    setDraftSourceHex(initialColor);
+    setDraftHex(hex);
     return hex;
-  }, []);
+  }, [initialColor]);
 
   return {
     coords,

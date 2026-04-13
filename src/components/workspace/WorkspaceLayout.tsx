@@ -18,7 +18,7 @@ import { TokenTree } from "../explorer/TokenTree";
 import { InspectorOverlay } from "../explorer/InspectorOverlay";
 import { StudioView } from "../studio/StudioView";
 import { InspectorPanel } from "./InspectorPanel";
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 import { GlobalBackupHistoryDrawer } from "./GlobalBackupHistoryDrawer";
 
 // Wave 3: Lazy-load heavy modals — parsed only when first opened, not on boot

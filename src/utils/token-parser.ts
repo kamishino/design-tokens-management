@@ -1,11 +1,19 @@
 /**
  * Utility to flatten deep token JSON into a flat array for documentation.
  */
+export type TokenValue =
+  | string
+  | number
+  | boolean
+  | Record<string, unknown>
+  | unknown[]
+  | null;
+
 export interface TokenDoc {
   id: string;
   name: string;
   path: string[];
-  value: string | number | boolean | object;
+  value: TokenValue;
   rawValue?: string;      // The raw {ref} string if it exists
   references: string[];   // Upstream token IDs (what this token points to)
   dependents: string[];   // Downstream token IDs (what points to this token - computed later)
@@ -14,15 +22,24 @@ export interface TokenDoc {
   cssVariable: string;
   jsPath: string;
   sourceFile: string;     // origin file like "colors.json"
-  resolvedValue?: string | number | boolean | object;    // The final resolved value after following reference chains
+  resolvedValue?: TokenValue;    // The final resolved value after following reference chains
   lineage?: string[];     // Array of token IDs involved in resolution
+}
+
+interface TokenLeafNode {
+  $value?: TokenValue;
+  value?: TokenValue;
+  $type?: string;
+  type?: string;
+  $description?: string;
+  description?: string;
 }
 
 /**
  * Extracts reference IDs from a token value string.
  * Example: "{color.blue.600}" -> ["color.blue.600"]
  */
-export const extractReferences = (value: string | number | boolean | object): string[] => {
+export const extractReferences = (value: TokenValue): string[] => {
   if (typeof value !== 'string') return [];
   const regex = /\{([^}]+)\}/g;
   const refs: string[] = [];
@@ -41,9 +58,12 @@ export const parseTokensToDocs = (obj: Record<string, unknown>, path: string[] =
     const value = obj[key];
 
     if (value && typeof value === 'object') {
-      const v = value as any;
+      const v = value as TokenLeafNode & Record<string, unknown>;
       if (v.$value !== undefined || v.value !== undefined) {
         const val = v.$value !== undefined ? v.$value : v.value;
+        if (val === undefined) {
+          continue;
+        }
         const type = v.$type || v.type || 'unknown';
 
         // Extract references

@@ -12,7 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GlobalBackupHistoryDrawer } from "./GlobalBackupHistoryDrawer";
 
-vi.mock("../ui/toaster", () => ({
+vi.mock("../ui/toaster-store", () => ({
   toaster: {
     success: vi.fn(),
     error: vi.fn(),

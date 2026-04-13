@@ -1,5 +1,5 @@
 import { Box, VStack, HStack, Text } from "@chakra-ui/react";
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition, type CSSProperties } from "react";
 import { LuUndo2, LuRedo2, LuZoomIn } from "react-icons/lu";
 
 import type { TokenDoc } from "../../utils/token-parser";
@@ -116,6 +116,7 @@ export const TuningTab = ({
     getEffectiveValue,
     refreshKey: projectPath,
   });
+  const contentStyle: CSSProperties = { zoom: uiScale };
 
   return (
     <VStack align="stretch" gap={0} h="full" overflow="hidden">
@@ -233,7 +234,7 @@ export const TuningTab = ({
       <Box
         flex={1}
         overflowY="auto"
-        style={{ zoom: uiScale } as any}
+        style={contentStyle}
         opacity={isPending ? 0.7 : 1}
         transition="opacity 0.2s"
       >

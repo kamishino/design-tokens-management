@@ -8,26 +8,37 @@ import {
   Spinner,
   Center,
 } from "@chakra-ui/react";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from "react";
 import { useGlobalTokens } from "../hooks/useGlobalTokens";
 import { groupTokensByFile } from "../utils/token-grouping";
 import { LuEye, LuLayoutDashboard, LuDownload } from "react-icons/lu";
 import { Button } from "./ui/button";
 import { FileExplorer } from "./explorer/FileExplorer";
 import { ActivityBar } from "./explorer/ActivityBar";
-import { TokenEditModal } from "./explorer/TokenEditModal";
 import { InspectorOverlay } from "./explorer/InspectorOverlay";
 import { TokenTree } from "./explorer/TokenTree";
-import { ExportModal } from "./export/ExportModal";
-import { CommandPalette } from "./command/CommandPalette";
 import { useCommandPalette } from "../hooks/useCommandPalette";
-import { toaster } from "./ui/toaster";
+import { toaster } from "./ui/toaster-store";
 import type {
   Manifest,
   TokenOverrides,
   SidebarPanelId,
 } from "../schemas/manifest";
 import type { TokenDoc } from "../utils/token-parser";
+
+const TokenEditModal = lazy(() =>
+  import("./explorer/TokenEditModal").then((m) => ({
+    default: m.TokenEditModal,
+  })),
+);
+const ExportModal = lazy(() =>
+  import("./export/ExportModal").then((m) => ({ default: m.ExportModal })),
+);
+const CommandPalette = lazy(() =>
+  import("./command/CommandPalette").then((m) => ({
+    default: m.CommandPalette,
+  })),
+);
 
 interface TokenViewerProps {
   manifest: Manifest;
@@ -48,7 +59,7 @@ export const TokenViewer = ({
   onEnterStudio,
   overrides,
 }: TokenViewerProps) => {
-  const { globalTokens, loading } = useGlobalTokens();
+  const { globalTokens, loading, refresh } = useGlobalTokens();
   const [searchTerm, setSearchTerm] = useState("");
   const [editMode, setEditMode] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -162,7 +173,7 @@ export const TokenViewer = ({
           title: "Token Deleted",
           description: `"${token.name}" was removed from disk.`,
         });
-        window.location.reload();
+        refresh();
       } else {
         const msg =
           (json as { error?: string }).error ||
@@ -176,7 +187,7 @@ export const TokenViewer = ({
           : "Network error — is the dev server running?";
       toaster.error({ title: "Delete Failed", description: msg });
     }
-  }, []);
+  }, [refresh]);
 
   const handleExport = useCallback(() => {
     setIsExportModalOpen(true);
@@ -366,35 +377,41 @@ export const TokenViewer = ({
         </Box>
       </VStack>
 
-      <TokenEditModal
-        isOpen={isEditorOpen}
-        onClose={(refresh) => {
-          setIsEditorOpen(false);
-          if (refresh) window.location.reload();
-        }}
-        token={editingToken}
-        targetPath={selectedProject}
-        globalTokens={globalTokens}
-      />
+      <Suspense fallback={null}>
+        <TokenEditModal
+          isOpen={isEditorOpen}
+          onClose={(shouldRefresh) => {
+            setIsEditorOpen(false);
+            if (shouldRefresh) refresh();
+          }}
+          token={editingToken}
+          targetPath={selectedProject}
+          globalTokens={globalTokens}
+        />
+      </Suspense>
 
-      <ExportModal
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        manifest={manifest}
-        globalTokens={globalTokens}
-        overrides={overrides}
-      />
+      <Suspense fallback={null}>
+        <ExportModal
+          isOpen={isExportModalOpen}
+          onClose={() => setIsExportModalOpen(false)}
+          manifest={manifest}
+          globalTokens={globalTokens}
+          overrides={overrides}
+        />
+      </Suspense>
 
-      <CommandPalette
-        isOpen={cmdPalette.isOpen}
-        query={cmdPalette.query}
-        onQueryChange={cmdPalette.setQuery}
-        results={cmdPalette.results}
-        selectedIndex={cmdPalette.selectedIndex}
-        onClose={cmdPalette.close}
-        onExecute={cmdPalette.executeSelected}
-        onMoveSelection={cmdPalette.moveSelection}
-      />
+      <Suspense fallback={null}>
+        <CommandPalette
+          isOpen={cmdPalette.isOpen}
+          query={cmdPalette.query}
+          onQueryChange={cmdPalette.setQuery}
+          results={cmdPalette.results}
+          selectedIndex={cmdPalette.selectedIndex}
+          onClose={cmdPalette.close}
+          onExecute={cmdPalette.executeSelected}
+          onMoveSelection={cmdPalette.moveSelection}
+        />
+      </Suspense>
     </HStack>
   );
 };

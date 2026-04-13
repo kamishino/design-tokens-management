@@ -10,7 +10,7 @@
  * - Health Score Overview at the top
  */
 import { Box, VStack, HStack, Text, Badge, IconButton } from "@chakra-ui/react";
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import {
   LuShieldCheck,
   LuPalette,
@@ -26,6 +26,7 @@ import {
   LuScan,
 } from "react-icons/lu";
 import {
+  analyzeDesign,
   computeHealthScore,
   getHealthLabel,
   type AnalysisContext,
@@ -83,40 +84,31 @@ export const SmartTipsPanel = ({
   context,
   onApplyFix,
 }: SmartTipsPanelProps) => {
-  // Use the shared analysis hook — inherits debouncing, violationsByVar, etc.
-  // We replicate context as overrides since SmartTipsPanel receives AnalysisContext directly.
-  // To avoid double-analysis, derive suggestions from context here via analyzeDesign.
-  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [analysisVersion, setAnalysisVersion] = useState(0);
   const [collapsedCategories, setCollapsedCategories] = useState<
     Set<RuleCategory>
   >(new Set());
 
-  // Auto-run on mount and when context changes
-  useEffect(() => {
-    import("../../utils/design-rules").then(({ analyzeDesign }) => {
-      try {
-        setSuggestions(analyzeDesign(context));
-      } catch {
-        setSuggestions([]);
-      }
-    });
-  }, [context]);
+  const suggestions = useMemo(() => {
+    void analysisVersion;
+    try {
+      return analyzeDesign(context);
+    } catch {
+      return [];
+    }
+  }, [context, analysisVersion]);
 
-  const score = suggestions ? computeHealthScore(suggestions) : null;
-  const { label: scoreLabel, color: scoreColor } =
-    score !== null ? getHealthLabel(score) : { label: "–", color: "gray" };
+  const score = computeHealthScore(suggestions);
+  const { label: scoreLabel, color: scoreColor } = getHealthLabel(score);
 
   const fixAll = (category: RuleCategory) => {
-    if (!suggestions) return;
     const fixable = suggestions.filter((s) => s.category === category && s.fix);
     for (const s of fixable) {
       if (s.fix) onApplyFix(s.fix.variable, s.fix.value, `Fix: ${s.title}`);
     }
     // Re-run after applying fixes
     setTimeout(() => {
-      import("../../utils/design-rules").then(({ analyzeDesign }) => {
-        setSuggestions(analyzeDesign(context));
-      });
+      setAnalysisVersion((currentVersion) => currentVersion + 1);
     }, 100);
   };
 
@@ -130,9 +122,7 @@ export const SmartTipsPanel = ({
   };
 
   const rerun = () => {
-    import("../../utils/design-rules").then(({ analyzeDesign }) => {
-      setSuggestions(analyzeDesign(context));
-    });
+    setAnalysisVersion((currentVersion) => currentVersion + 1);
   };
 
   return (
@@ -145,7 +135,7 @@ export const SmartTipsPanel = ({
         borderColor="gray.100"
         flexShrink={0}
       >
-        <HStack justify="space-between" mb={score !== null ? 2 : 0}>
+        <HStack justify="space-between" mb={2}>
           <Text
             fontSize="9px"
             fontWeight="700"
@@ -164,192 +154,177 @@ export const SmartTipsPanel = ({
         </HStack>
 
         {/* Health score overview */}
-        {score !== null && (
-          <HStack
-            gap={2}
-            p={2}
-            borderRadius="md"
-            bg={`${scoreColor}.50`}
-            border="1px solid"
-            borderColor={`${scoreColor}.100`}
+        <HStack
+          gap={2}
+          p={2}
+          borderRadius="md"
+          bg={`${scoreColor}.50`}
+          border="1px solid"
+          borderColor={`${scoreColor}.100`}
+        >
+          {/* Score ring */}
+          <Box
+            w="36px"
+            h="36px"
+            borderRadius="full"
+            bg={`${scoreColor}.500`}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            flexShrink={0}
           >
-            {/* Score ring */}
-            <Box
-              w="36px"
-              h="36px"
-              borderRadius="full"
-              bg={`${scoreColor}.500`}
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-              flexShrink={0}
+            <Text
+              fontSize="11px"
+              fontWeight="800"
+              color="white"
+              fontFamily="monospace"
+              lineHeight={1}
             >
-              <Text
-                fontSize="11px"
-                fontWeight="800"
-                color="white"
-                fontFamily="monospace"
-                lineHeight={1}
-              >
-                {score}
-              </Text>
-            </Box>
-            <VStack align="start" gap={0} flex={1}>
-              <Text
-                fontSize="10px"
-                fontWeight="700"
-                color={`${scoreColor}.700`}
-              >
-                {scoreLabel}
-              </Text>
-              <Text fontSize="8px" color={`${scoreColor}.500`}>
-                {suggestions?.filter((s) => s.severity === "error").length ?? 0}{" "}
-                critical ·{" "}
-                {suggestions?.filter((s) => s.severity === "warning").length ??
-                  0}{" "}
-                warnings
-              </Text>
-            </VStack>
-          </HStack>
-        )}
-
-        {suggestions === null && (
-          <Text fontSize="9px" color="gray.400">
-            Analyzing…
-          </Text>
-        )}
+              {score}
+            </Text>
+          </Box>
+          <VStack align="start" gap={0} flex={1}>
+            <Text
+              fontSize="10px"
+              fontWeight="700"
+              color={`${scoreColor}.700`}
+            >
+              {scoreLabel}
+            </Text>
+            <Text fontSize="8px" color={`${scoreColor}.500`}>
+              {suggestions.filter((s) => s.severity === "error").length} critical
+              · {suggestions.filter((s) => s.severity === "warning").length}{" "}
+              warnings
+            </Text>
+          </VStack>
+        </HStack>
       </Box>
 
       {/* Category groups */}
       <Box flex={1} overflowY="auto">
-        {suggestions !== null &&
-          CATEGORY_ORDER.map((cat) => {
-            const catSuggestions = suggestions.filter(
-              (s) => s.category === cat,
-            );
-            if (catSuggestions.length === 0) return null;
+        {CATEGORY_ORDER.map((cat) => {
+          const catSuggestions = suggestions.filter((s) => s.category === cat);
+          if (catSuggestions.length === 0) return null;
 
-            const config = CATEGORY_CONFIG[cat];
-            const isCollapsed = collapsedCategories.has(cat);
-            const fixableCount = catSuggestions.filter((s) => s.fix).length;
-            const critCount = catSuggestions.filter(
-              (s) => s.severity === "error",
-            ).length;
+          const config = CATEGORY_CONFIG[cat];
+          const isCollapsed = collapsedCategories.has(cat);
+          const fixableCount = catSuggestions.filter((s) => s.fix).length;
+          const critCount = catSuggestions.filter(
+            (s) => s.severity === "error",
+          ).length;
 
-            return (
-              <Box key={cat} borderBottom="1px solid" borderColor="gray.50">
-                {/* Category header */}
-                <HStack
-                  as="button"
-                  w="full"
-                  px={3}
-                  py={1.5}
-                  gap={1.5}
-                  align="center"
-                  cursor="pointer"
-                  onClick={() => toggleCategory(cat)}
-                  _hover={{ bg: "gray.50" }}
-                  transition="background 0.1s"
+          return (
+            <Box key={cat} borderBottom="1px solid" borderColor="gray.50">
+              {/* Category header */}
+              <HStack
+                as="button"
+                w="full"
+                px={3}
+                py={1.5}
+                gap={1.5}
+                align="center"
+                cursor="pointer"
+                onClick={() => toggleCategory(cat)}
+                _hover={{ bg: "gray.50" }}
+                transition="background 0.1s"
+              >
+                <Box color={`${config.color}.400`} flexShrink={0}>
+                  {config.icon}
+                </Box>
+
+                <Text
+                  flex={1}
+                  fontSize="9px"
+                  fontWeight="700"
+                  color="gray.500"
+                  textTransform="uppercase"
+                  letterSpacing="wider"
+                  textAlign="left"
                 >
-                  <Box color={`${config.color}.400`} flexShrink={0}>
-                    {config.icon}
-                  </Box>
+                  {config.label}
+                </Text>
 
-                  <Text
-                    flex={1}
-                    fontSize="9px"
-                    fontWeight="700"
-                    color="gray.500"
-                    textTransform="uppercase"
-                    letterSpacing="wider"
-                    textAlign="left"
-                  >
-                    {config.label}
-                  </Text>
+                {/* Issue count */}
+                <Badge
+                  colorPalette={critCount > 0 ? "red" : config.color}
+                  variant="solid"
+                  fontSize="7px"
+                  px={1.5}
+                  py={0}
+                  borderRadius="full"
+                  minW="18px"
+                  textAlign="center"
+                >
+                  {catSuggestions.length}
+                </Badge>
 
-                  {/* Issue count */}
-                  <Badge
-                    colorPalette={critCount > 0 ? "red" : config.color}
-                    variant="solid"
-                    fontSize="7px"
-                    px={1.5}
-                    py={0}
-                    borderRadius="full"
-                    minW="18px"
-                    textAlign="center"
-                  >
-                    {catSuggestions.length}
-                  </Badge>
-
-                  {/* Fix All CTA */}
-                  {fixableCount > 0 && !isCollapsed && (
-                    <Box
-                      as="button"
-                      onClick={(e: React.MouseEvent) => {
-                        e.stopPropagation();
-                        fixAll(cat);
-                      }}
-                      display="flex"
-                      alignItems="center"
-                      gap={0.5}
-                      px={1.5}
-                      py={0.5}
-                      borderRadius="sm"
-                      bg={`${config.color}.100`}
-                      color={`${config.color}.700`}
-                      fontSize="7px"
-                      fontWeight="700"
-                      cursor="pointer"
-                      _hover={{ bg: `${config.color}.200` }}
-                      transition="all 0.1s"
-                    >
-                      <LuWand size={8} />
-                      Fix {fixableCount}
-                    </Box>
-                  )}
-
-                  {/* Chevron */}
+                {/* Fix All CTA */}
+                {fixableCount > 0 && !isCollapsed && (
                   <Box
-                    color="gray.300"
-                    flexShrink={0}
-                    transition="transform 0.15s"
-                    style={{
-                      transform: isCollapsed
-                        ? "rotate(-90deg)"
-                        : "rotate(0deg)",
+                    as="button"
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      fixAll(cat);
                     }}
+                    display="flex"
+                    alignItems="center"
+                    gap={0.5}
+                    px={1.5}
+                    py={0.5}
+                    borderRadius="sm"
+                    bg={`${config.color}.100`}
+                    color={`${config.color}.700`}
+                    fontSize="7px"
+                    fontWeight="700"
+                    cursor="pointer"
+                    _hover={{ bg: `${config.color}.200` }}
+                    transition="all 0.1s"
                   >
-                    <LuChevronDown size={11} />
+                    <LuWand size={8} />
+                    Fix {fixableCount}
                   </Box>
-                </HStack>
-
-                {/* Suggestion cards */}
-                {!isCollapsed && (
-                  <VStack align="stretch" gap={1.5} px={3} pb={2}>
-                    {catSuggestions.map((s, i) => (
-                      <SuggestionCard
-                        key={`${s.ruleId}-${i}`}
-                        suggestion={s}
-                        onApply={
-                          s.fix
-                            ? () =>
-                                onApplyFix(
-                                  s.fix!.variable,
-                                  s.fix!.value,
-                                  `Fix: ${s.title}`,
-                                )
-                            : undefined
-                        }
-                      />
-                    ))}
-                  </VStack>
                 )}
-              </Box>
-            );
-          })}
+
+                {/* Chevron */}
+                <Box
+                  color="gray.300"
+                  flexShrink={0}
+                  transition="transform 0.15s"
+                  style={{
+                    transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)",
+                  }}
+                >
+                  <LuChevronDown size={11} />
+                </Box>
+              </HStack>
+
+              {/* Suggestion cards */}
+              {!isCollapsed && (
+                <VStack align="stretch" gap={1.5} px={3} pb={2}>
+                  {catSuggestions.map((s, i) => (
+                    <SuggestionCard
+                      key={`${s.ruleId}-${i}`}
+                      suggestion={s}
+                      onApply={
+                        s.fix
+                          ? () =>
+                              onApplyFix(
+                                s.fix!.variable,
+                                s.fix!.value,
+                                `Fix: ${s.title}`,
+                              )
+                          : undefined
+                      }
+                    />
+                  ))}
+                </VStack>
+              )}
+            </Box>
+          );
+        })}
 
         {/* All clear */}
-        {suggestions !== null && suggestions.length === 0 && (
+        {suggestions.length === 0 && (
           <HStack
             gap={2}
             p={3}
