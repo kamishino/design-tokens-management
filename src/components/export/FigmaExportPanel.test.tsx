@@ -13,10 +13,10 @@ vi.mock("../ui/toaster-store", () => ({
   },
 }));
 
-function renderPanel() {
+function renderPanel(selectedTarget = "global") {
   render(
     <ChakraProvider value={defaultSystem}>
-      <FigmaExportPanel />
+      <FigmaExportPanel selectedTarget={selectedTarget} />
     </ChakraProvider>,
   );
 }
@@ -49,6 +49,8 @@ describe("FigmaExportPanel validation flow", () => {
     fetchMock.mockResolvedValueOnce(
       await mockJsonResponse({
         success: true,
+        target: "global",
+        mode: "optimized",
         valid: false,
         tokens: {
           "color.primary": { $value: "{missing.ref}", $type: "color" },
@@ -63,9 +65,12 @@ describe("FigmaExportPanel validation flow", () => {
         warnings: [],
         summary: {
           totalTokens: 1,
+          visibleCount: 1,
+          hiddenCount: 0,
           errorCount: 1,
           warningCount: 0,
           typeCounts: { color: 1 },
+          hiddenByCategory: [],
         },
       }),
     );
@@ -74,7 +79,9 @@ describe("FigmaExportPanel validation flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /Run Intake Validation/i }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith("/api/validate-figma-export");
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/validate-figma-export?target=global&mode=optimized",
+      );
     });
     expect(
       await screen.findByText(/\[FIGMA_REFERENCE_NOT_FOUND\] color\.primary/i),
@@ -90,6 +97,8 @@ describe("FigmaExportPanel validation flow", () => {
     fetchMock.mockResolvedValueOnce(
       await mockJsonResponse({
         success: true,
+        target: "global",
+        mode: "optimized",
         valid: true,
         tokens: {
           "Color.Primary": { $value: "#3366FF", $type: "color" },
@@ -105,9 +114,18 @@ describe("FigmaExportPanel validation flow", () => {
         ],
         summary: {
           totalTokens: 1,
+          visibleCount: 1,
+          hiddenCount: 2,
           errorCount: 0,
           warningCount: 1,
           typeCounts: { color: 1 },
+          hiddenByCategory: [
+            {
+              category: "motion",
+              count: 2,
+              reason: "Motion tokens are excluded from the default Figma export because timing curves and durations do not map cleanly to Variables-first workflows.",
+            },
+          ],
         },
       }),
     );
@@ -144,7 +162,7 @@ describe("FigmaExportPanel validation flow", () => {
       await screen.findByRole("button", { name: /Copy JSON/i }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: /Download tokens-figma\.json/i }),
+      screen.getByRole("button", { name: /Download Figma JSON/i }),
     ).toBeTruthy();
   });
 
@@ -153,6 +171,8 @@ describe("FigmaExportPanel validation flow", () => {
       .mockResolvedValueOnce(
         await mockJsonResponse({
           success: true,
+          target: "global",
+          mode: "optimized",
           valid: true,
           tokens: {
             "Color.Primary": { $value: "#3366FF", $type: "color" },
@@ -168,15 +188,20 @@ describe("FigmaExportPanel validation flow", () => {
           ],
           summary: {
             totalTokens: 1,
+            visibleCount: 1,
+            hiddenCount: 0,
             errorCount: 0,
             warningCount: 1,
             typeCounts: { color: 1 },
+            hiddenByCategory: [],
           },
         }),
       )
       .mockResolvedValueOnce(
         await mockJsonResponse({
           success: true,
+          target: "global",
+          mode: "optimized",
           valid: true,
           tokens: {
             "Color.Primary": { $value: "#3366FF", $type: "color" },
@@ -192,9 +217,12 @@ describe("FigmaExportPanel validation flow", () => {
           ],
           summary: {
             totalTokens: 1,
+            visibleCount: 1,
+            hiddenCount: 0,
             errorCount: 0,
             warningCount: 1,
             typeCounts: { color: 1 },
+            hiddenByCategory: [],
           },
         }),
       );
@@ -231,5 +259,49 @@ describe("FigmaExportPanel validation flow", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("shows filtered counts and uses the selected target in validation requests", async () => {
+    fetchMock.mockResolvedValueOnce(
+      await mockJsonResponse({
+        success: true,
+        target: "chinmot-design/website",
+        mode: "optimized",
+        valid: true,
+        tokens: {
+          "brand.accent": { $value: "{color.iris.500}", $type: "color" },
+        },
+        errors: [],
+        warnings: [],
+        summary: {
+          totalTokens: 1,
+          visibleCount: 1,
+          hiddenCount: 3,
+          errorCount: 0,
+          warningCount: 0,
+          typeCounts: { color: 1 },
+          hiddenByCategory: [
+            {
+              category: "motion",
+              count: 3,
+              reason:
+                "Motion tokens are excluded from the default Figma export because timing curves and durations do not map cleanly to Variables-first workflows.",
+            },
+          ],
+        },
+      }),
+    );
+
+    renderPanel("chinmot-design/website");
+    fireEvent.click(screen.getByRole("button", { name: /Run Intake Validation/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/validate-figma-export?target=chinmot-design%2Fwebsite&mode=optimized",
+      );
+    });
+
+    expect(await screen.findByText(/Target: chinmot-design \/ website/i)).toBeTruthy();
+    expect(screen.getByText(/3 filtered/i)).toBeTruthy();
   });
 });

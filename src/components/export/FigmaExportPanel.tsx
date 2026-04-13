@@ -7,8 +7,9 @@ import {
   Separator,
   Badge,
   Checkbox,
+  Flex,
 } from "@chakra-ui/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LuDownload,
   LuClipboard,
@@ -18,6 +19,11 @@ import {
 } from "react-icons/lu";
 import { Button } from "../ui/button";
 import { toaster } from "../ui/toaster-store";
+import {
+  FIGMA_EXPORT_POLICY,
+  type FigmaExportMode,
+} from "../../config/figma-export-policy";
+import { getExportTargetSlug } from "../../utils/export-targeting";
 
 interface FigmaToken {
   $value: unknown;
@@ -38,15 +44,28 @@ interface FigmaValidationIssue {
 interface FigmaValidationResponse {
   success: boolean;
   tokens: FigmaTokenMap;
+  mode: FigmaExportMode;
+  target: string;
   valid: boolean;
   errors: FigmaValidationIssue[];
   warnings: FigmaValidationIssue[];
   summary: {
     totalTokens: number;
+    visibleCount: number;
+    hiddenCount: number;
     errorCount: number;
     warningCount: number;
     typeCounts: Record<string, number>;
+    hiddenByCategory: Array<{
+      category: string;
+      count: number;
+      reason: string;
+    }>;
   };
+}
+
+interface FigmaExportPanelProps {
+  selectedTarget?: string;
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -57,13 +76,19 @@ const TYPE_COLORS: Record<string, string> = {
   lineHeights: "#10B981",
   spacing: "#F97316",
   borderRadius: "#6366F1",
+  number: "#0EA5E9",
   other: "#6B7280",
 };
 
-export const FigmaExportPanel = () => {
+export const FigmaExportPanel = ({
+  selectedTarget = "global",
+}: FigmaExportPanelProps) => {
   const [activeStep, setActiveStep] = useState<IntakeStep>(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [exportMode, setExportMode] = useState<FigmaExportMode>(
+    FIGMA_EXPORT_POLICY.defaultMode,
+  );
   const [preview, setPreview] = useState<FigmaTokenMap | null>(null);
   const [validation, setValidation] = useState<FigmaValidationResponse | null>(
     null,
@@ -75,8 +100,25 @@ export const FigmaExportPanel = () => {
   });
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setActiveStep(0);
+    setIsCopied(false);
+    setPreview(null);
+    setValidation(null);
+    setChecklist({
+      reviewedWarnings: false,
+      mappedCollections: false,
+      readyForHandoff: false,
+    });
+    setError(null);
+  }, [exportMode, selectedTarget]);
+
   const fetchValidatedExport = async (): Promise<FigmaValidationResponse> => {
-    const res = await fetch("/api/validate-figma-export");
+    const params = new URLSearchParams({
+      target: selectedTarget,
+      mode: exportMode,
+    });
+    const res = await fetch(`/api/validate-figma-export?${params.toString()}`);
     const json = await res.json();
     if (!res.ok) {
       throw new Error(
@@ -94,7 +136,7 @@ export const FigmaExportPanel = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "tokens-figma.json";
+      a.download = `tokens-figma--${getExportTargetSlug(selectedTarget)}--${exportMode}.json`;
       a.click();
       URL.revokeObjectURL(url);
 
@@ -208,6 +250,10 @@ export const FigmaExportPanel = () => {
 
   const handleDownload = () => handleAction("download");
   const handleCopy = () => handleAction("copy");
+  const targetLabel =
+    selectedTarget === "global"
+      ? "Global Foundation"
+      : selectedTarget.replace("/", " / ");
 
   const typeSummary = preview
     ? Object.values(preview).reduce<Record<string, number>>((acc, t) => {
@@ -223,13 +269,48 @@ export const FigmaExportPanel = () => {
         <Box p={2} bg="blue.50" borderRadius="lg">
           <LuPackage size={20} color="var(--chakra-colors-blue-500)" />
         </Box>
-        <VStack align="start" gap={0}>
+        <VStack align="start" gap={1}>
           <Heading size="sm">Figma Variables Export</Heading>
           <Text fontSize="xs" color="gray.500">
             W3C DTCG format — compatible with Figma Variables importer plugins
           </Text>
+          <HStack gap={2} flexWrap="wrap">
+            <Badge colorPalette="blue" variant="subtle">
+              Target: {targetLabel}
+            </Badge>
+            <Badge colorPalette="purple" variant="subtle">
+              {exportMode === "optimized" ? "Optimized" : "Full"} mode
+            </Badge>
+          </HStack>
         </VStack>
       </HStack>
+
+      <Box bg="gray.50" border="1px solid" borderColor="gray.100" borderRadius="lg" p={4}>
+        <VStack align="stretch" gap={3}>
+          <Text fontSize="xs" fontWeight="700" color="gray.700">
+            Export Profile
+          </Text>
+          <Text fontSize="xs" color="gray.600">
+            Optimized mode follows the repo Figma token policy and hides internal token families by default. Full mode keeps the broader target token set for advanced handoff.
+          </Text>
+          <HStack gap={2}>
+            {(["optimized", "full"] as const).map((mode) => {
+              const isActive = exportMode === mode;
+              return (
+                <Button
+                  key={mode}
+                  size="sm"
+                  variant={isActive ? "solid" : "outline"}
+                  colorPalette={isActive ? "blue" : "gray"}
+                  onClick={() => setExportMode(mode)}
+                >
+                  {mode === "optimized" ? "Optimized" : "Full"}
+                </Button>
+              );
+            })}
+          </HStack>
+        </VStack>
+      </Box>
 
       <Separator />
 
@@ -316,6 +397,12 @@ export const FigmaExportPanel = () => {
                     <Badge colorPalette="gray" variant="subtle">
                       {validation!.summary.totalTokens} total
                     </Badge>
+                    <Badge colorPalette="blue" variant="subtle">
+                      {validation!.summary.visibleCount} exported
+                    </Badge>
+                    <Badge colorPalette="purple" variant="subtle">
+                      {validation!.summary.hiddenCount} filtered
+                    </Badge>
                     <Badge colorPalette="red" variant="subtle">
                       {validation!.summary.errorCount} errors
                     </Badge>
@@ -354,6 +441,24 @@ export const FigmaExportPanel = () => {
                         [{issue.code}] {issue.token}: {issue.message}
                       </Text>
                     ))}
+                  </VStack>
+                )}
+                {validation!.summary.hiddenByCategory.length > 0 && (
+                  <VStack align="stretch" gap={1}>
+                    <Text fontSize="11px" fontWeight="700" color="purple.700">
+                      Hidden By Policy
+                    </Text>
+                    {validation!.summary.hiddenByCategory
+                      .slice(0, 5)
+                      .map((entry) => (
+                        <Text
+                          key={entry.category}
+                          fontSize="11px"
+                          color="purple.700"
+                        >
+                          [{entry.category}] {entry.count} token(s): {entry.reason}
+                        </Text>
+                      ))}
                   </VStack>
                 )}
               </VStack>
@@ -474,7 +579,7 @@ export const FigmaExportPanel = () => {
               {[
                 "1. Export or copy JSON below",
                 "2. Open Figma → Plugins → Variables Importer",
-                '3. Import the "tokens-figma.json" file',
+                `3. Import the "tokens-figma--${getExportTargetSlug(selectedTarget)}--${exportMode}.json" file`,
                 "4. Map token groups to Variable collections",
               ].map((step) => (
                 <Text key={step} fontSize="xs" color="blue.600">
@@ -496,7 +601,7 @@ export const FigmaExportPanel = () => {
               gap={2}
             >
               <LuDownload size={14} />
-              Download tokens-figma.json
+              Download Figma JSON
             </Button>
             <Button
               variant="outline"
@@ -546,6 +651,28 @@ export const FigmaExportPanel = () => {
             Token Summary
           </Text>
           <VStack align="stretch" gap={2}>
+            {validation && (
+              <Flex
+                bg="gray.50"
+                border="1px solid"
+                borderColor="gray.100"
+                borderRadius="md"
+                px={3}
+                py={2}
+                justify="space-between"
+                gap={3}
+                wrap="wrap"
+              >
+                <Text fontSize="xs" color="gray.600">
+                  Exporting {validation.summary.visibleCount} token(s) for {targetLabel}
+                </Text>
+                {validation.summary.hiddenCount > 0 && (
+                  <Text fontSize="xs" color="purple.700">
+                    {validation.summary.hiddenCount} token(s) hidden by policy
+                  </Text>
+                )}
+              </Flex>
+            )}
             <HStack justify="space-between" px={2}>
               <Text fontSize="xs" color="gray.500" fontWeight="600">
                 Total

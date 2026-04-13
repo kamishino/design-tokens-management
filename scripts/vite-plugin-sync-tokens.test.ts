@@ -341,16 +341,25 @@ describe("vite-plugin-sync-tokens global guard", () => {
 
     const response = await sendRequest(middleware, {
       method: "GET",
-      url: "/api/validate-figma-export",
+      url: "/api/validate-figma-export?target=chinmot-design/website&mode=optimized",
     });
 
     expect(response.statusCode).toBe(200);
     expect(response.json.success).toBe(true);
+    expect(response.json.target).toBe("chinmot-design/website");
+    expect(response.json.mode).toBe("optimized");
     expect(response.json.valid).toBeTypeOf("boolean");
     expect(response.json.tokens).toBeTypeOf("object");
     expect(response.json.summary).toBeTypeOf("object");
     expect(response.json.errors).toBeInstanceOf(Array);
     expect(response.json.warnings).toBeInstanceOf(Array);
+    expect(response.json.summary).toMatchObject({
+      visibleCount: expect.any(Number),
+      hiddenCount: expect.any(Number),
+      hiddenByCategory: expect.any(Array),
+    });
+    expect((response.json.tokens as Record<string, unknown>).ease).toBeUndefined();
+    expect((response.json.tokens as Record<string, unknown>).shadow).toBeUndefined();
   });
 
   it("flags broken figma references as validation errors", async () => {
@@ -369,7 +378,7 @@ describe("vite-plugin-sync-tokens global guard", () => {
 
     const response = await sendRequest(middleware, {
       method: "GET",
-      url: "/api/validate-figma-export",
+      url: "/api/validate-figma-export?target=global&mode=full",
     });
 
     expect(response.statusCode).toBe(200);
@@ -378,6 +387,24 @@ describe("vite-plugin-sync-tokens global guard", () => {
     expect(errors.some((item) => item.code === "FIGMA_REFERENCE_NOT_FOUND")).toBe(
       true,
     );
+  });
+
+  it("keeps broader token families in full figma export mode", async () => {
+    const middleware = getMiddleware();
+
+    const response = await sendRequest(middleware, {
+      method: "GET",
+      url: "/api/validate-figma-export?target=chinmot-design/website&mode=full",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json.mode).toBe("full");
+    expect(
+      (response.json.tokens as Record<string, unknown>)["ease.linear"],
+    ).toBeTruthy();
+    expect(
+      (response.json.tokens as Record<string, unknown>)["shadow.sm"],
+    ).toBeTruthy();
   });
 
   it("creates a client/brand/project workspace scaffold", async () => {

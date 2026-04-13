@@ -1,6 +1,17 @@
 import fs from "fs";
 import path from "path";
 import type { Plugin } from "vite";
+import {
+  FIGMA_EXPORT_POLICY,
+  type FigmaExportMode,
+} from "../src/config/figma-export-policy";
+import { filterExportTokens } from "../src/utils/export-visibility";
+import {
+  getExportTargetSourceBucket,
+  includesExportTargetSource,
+  normalizeExportSourceFile,
+  resolveExportTargetScope,
+} from "../src/utils/export-targeting";
 
 const PROJECT_ROOT = process.cwd();
 const GLOBAL_TOKENS_ROOT = path.join(PROJECT_ROOT, "tokens", "global");
@@ -525,18 +536,49 @@ function createWorkspaceProject(params: {
   return { projectKey, createdFiles };
 }
 
+interface BuiltFigmaToken {
+  name: string;
+  sourceFile: string;
+  $value: unknown;
+  $type: string;
+  $description?: string;
+}
+
+interface FigmaFilteredCategorySummary {
+  category: string;
+  count: number;
+  reason: string;
+}
+
+interface FigmaExportBuildSummary {
+  totalTokens: number;
+  visibleCount: number;
+  hiddenCount: number;
+  typeCounts: Record<string, number>;
+  hiddenByCategory: FigmaFilteredCategorySummary[];
+}
+
+interface FigmaExportBuildResult {
+  target: string;
+  mode: FigmaExportMode;
+  tokens: Record<string, { $value: unknown; $type: string; $description?: string }>;
+  summary: FigmaExportBuildSummary;
+}
+
+function parseFigmaExportMode(value: string | null): FigmaExportMode {
+  return value === "full" ? "full" : FIGMA_EXPORT_POLICY.defaultMode;
+}
+
 /**
- * Converts all token files under /tokens into W3C DTCG format for Figma import.
+ * Converts the selected token target into W3C DTCG format for Figma import.
  */
-function buildFigmaExport(): Record<
-  string,
-  { $value: unknown; $type: string; $description?: string }
-> {
+function buildFigmaExport(
+  targetPath = "global",
+  mode: FigmaExportMode = FIGMA_EXPORT_POLICY.defaultMode,
+): FigmaExportBuildResult {
   const tokensDir = path.join(PROJECT_ROOT, "tokens");
-  const result: Record<
-    string,
-    { $value: unknown; $type: string; $description?: string }
-  > = {};
+  const targetScope = resolveExportTargetScope(targetPath);
+  const flattened: BuiltFigmaToken[] = [];
 
   function walkDir(dir: string) {
     if (!fs.existsSync(dir)) return;
@@ -548,7 +590,7 @@ function buildFigmaExport(): Record<
       } else if (entry.name.endsWith(".json")) {
         try {
           const raw = JSON.parse(fs.readFileSync(fullPath, "utf8"));
-          flattenTokens(raw, [], result);
+          flattenTokens(raw, [], toProjectUrlPath(fullPath), flattened);
         } catch {
           // Skip malformed files
         }
@@ -558,14 +600,12 @@ function buildFigmaExport(): Record<
 
   function flattenTokens(
     obj: Record<string, unknown>,
-    path: string[],
-    out: Record<
-      string,
-      { $value: unknown; $type: string; $description?: string }
-    >,
+    tokenPath: string[],
+    sourceFile: string,
+    out: BuiltFigmaToken[],
   ) {
     for (const [key, val] of Object.entries(obj)) {
-      const currentPath = [...path, key];
+      const currentPath = [...tokenPath, key];
       if (
         val !== null &&
         typeof val === "object" &&
@@ -576,23 +616,98 @@ function buildFigmaExport(): Record<
           $type?: string;
           $description?: string;
         };
-        out[currentPath.join(".")] = {
+        out.push({
+          name: currentPath.join("."),
+          sourceFile: normalizeExportSourceFile(sourceFile),
           $value: token.$value,
           $type: token.$type || "other",
           ...(token.$description ? { $description: token.$description } : {}),
-        };
+        });
       } else if (
         val !== null &&
         typeof val === "object" &&
         !Array.isArray(val)
       ) {
-        flattenTokens(val as Record<string, unknown>, currentPath, out);
+        flattenTokens(
+          val as Record<string, unknown>,
+          currentPath,
+          sourceFile,
+          out,
+        );
       }
     }
   }
 
   walkDir(tokensDir);
-  return result;
+
+  const resolvedTokens = flattened
+    .filter((token) => includesExportTargetSource(token.sourceFile, targetScope))
+    .sort((a, b) => {
+      const bucketDiff =
+        getExportTargetSourceBucket(a.sourceFile, targetScope) -
+        getExportTargetSourceBucket(b.sourceFile, targetScope);
+      if (bucketDiff !== 0) {
+        return bucketDiff;
+      }
+
+      const fileDiff = a.sourceFile.localeCompare(b.sourceFile);
+      if (fileDiff !== 0) {
+        return fileDiff;
+      }
+
+      return a.name.localeCompare(b.name);
+    })
+    .reduce<Map<string, BuiltFigmaToken>>((acc, token) => {
+      acc.set(token.name, token);
+      return acc;
+    }, new Map());
+
+  const filtered = filterExportTokens(
+    Array.from(resolvedTokens.values()).map((token) => ({
+      name: token.name,
+      type: token.$type,
+      sourceFile: token.sourceFile,
+    })),
+    mode,
+  );
+
+  const visibleTokenMap = filtered.visible.reduce<
+    Record<string, { $value: unknown; $type: string; $description?: string }>
+  >((acc, token) => {
+    const source = resolvedTokens.get(token.name);
+    if (!source) {
+      return acc;
+    }
+
+    acc[token.name] = {
+      $value: source.$value,
+      $type: source.$type,
+      ...(source.$description ? { $description: source.$description } : {}),
+    };
+    return acc;
+  }, {});
+
+  const typeCounts = Object.values(visibleTokenMap).reduce<Record<string, number>>(
+    (acc, token) => {
+      const key = token.$type || "other";
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    },
+    {},
+  );
+
+  return {
+    target: targetPath,
+    mode,
+    tokens: visibleTokenMap,
+    summary: {
+      totalTokens: filtered.summary.visibleCount,
+      visibleCount: filtered.summary.visibleCount,
+      hiddenCount: filtered.summary.hiddenCount,
+      typeCounts,
+      hiddenByCategory: filtered.summary.hiddenByCategory,
+    },
+  };
 }
 
 interface FigmaValidationIssue {
@@ -605,11 +720,9 @@ interface FigmaValidationResult {
   valid: boolean;
   errors: FigmaValidationIssue[];
   warnings: FigmaValidationIssue[];
-  summary: {
-    totalTokens: number;
+  summary: FigmaExportBuildSummary & {
     errorCount: number;
     warningCount: number;
-    typeCounts: Record<string, number>;
   };
 }
 
@@ -628,11 +741,15 @@ const FIGMA_SUPPORTED_TYPES = new Set([
   "boxShadow",
   "fontSizes",
   "letterSpacing",
+  "number",
+  "string",
+  "boolean",
   "other",
 ]);
 
 function validateFigmaExport(
   tokens: Record<string, { $value: unknown; $type: string; $description?: string }>,
+  buildSummary: FigmaExportBuildSummary,
 ): FigmaValidationResult {
   const errors: FigmaValidationIssue[] = [];
   const warnings: FigmaValidationIssue[] = [];
@@ -720,21 +837,14 @@ function validateFigmaExport(
     }
   }
 
-  const typeCounts = entries.reduce<Record<string, number>>((acc, [, token]) => {
-    const key = token.$type || "other";
-    acc[key] = (acc[key] || 0) + 1;
-    return acc;
-  }, {});
-
   return {
     valid: errors.length === 0,
     errors,
     warnings,
     summary: {
-      totalTokens: entries.length,
+      ...buildSummary,
       errorCount: errors.length,
       warningCount: warnings.length,
-      typeCounts,
     },
   };
 }
@@ -748,6 +858,9 @@ export function syncTokensPlugin(): Plugin {
     name: "vite-plugin-sync-tokens",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
+        const requestUrl = new URL(req.url ?? "/", "http://localhost");
+        const requestPath = requestUrl.pathname;
+
         // ── Route: Save / Delete Token ──────────────────────────────────────
         if (req.url === "/api/save-token" && req.method === "POST") {
           let body = "";
@@ -1279,18 +1392,25 @@ export function syncTokensPlugin(): Plugin {
 
           // ── Route: Validate Figma Export ───────────────────────────────────
         } else if (
-          req.url === "/api/validate-figma-export" &&
+          requestPath === "/api/validate-figma-export" &&
           req.method === "GET"
         ) {
           try {
-            const tokens = buildFigmaExport();
-            const validation = validateFigmaExport(tokens);
+            const target =
+              requestUrl.searchParams.get("target")?.trim() || "global";
+            const mode = parseFigmaExportMode(
+              requestUrl.searchParams.get("mode"),
+            );
+            const build = buildFigmaExport(target, mode);
+            const validation = validateFigmaExport(build.tokens, build.summary);
 
             res.setHeader("Content-Type", "application/json");
             res.end(
               JSON.stringify({
                 success: true,
-                tokens,
+                target: build.target,
+                mode: build.mode,
+                tokens: build.tokens,
                 ...validation,
               }),
             );
@@ -1308,15 +1428,32 @@ export function syncTokensPlugin(): Plugin {
           }
 
           // ── Route: Figma Export ─────────────────────────────────────────────
-        } else if (req.url === "/api/export-figma" && req.method === "GET") {
+        } else if (requestPath === "/api/export-figma" && req.method === "GET") {
           try {
-            const tokens = buildFigmaExport();
-            const count = Object.keys(tokens).length;
+            const target =
+              requestUrl.searchParams.get("target")?.trim() || "global";
+            const mode = parseFigmaExportMode(
+              requestUrl.searchParams.get("mode"),
+            );
+            const build = buildFigmaExport(target, mode);
+            const count = Object.keys(build.tokens).length;
             console.log(
-              `📦 [FIGMA] Exporting ${count} tokens in W3C DTCG format`,
+              `📦 [FIGMA] Exporting ${count} tokens in ${build.mode} mode for ${build.target}`,
             );
             res.setHeader("Content-Type", "application/json");
-            res.end(JSON.stringify(tokens, null, 2));
+            res.end(
+              JSON.stringify(
+                {
+                  success: true,
+                  target: build.target,
+                  mode: build.mode,
+                  tokens: build.tokens,
+                  summary: build.summary,
+                },
+                null,
+                2,
+              ),
+            );
           } catch (error: unknown) {
             const message =
               error instanceof Error ? error.message : "Unknown error";

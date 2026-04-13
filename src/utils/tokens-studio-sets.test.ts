@@ -26,6 +26,7 @@ const makeToken = (
 describe("getTokensStudioSets", () => {
   const chinmotTokens = [
     makeToken("color.neutral.50", "/tokens/global/base/colors.json", "#f4f4f4"),
+    makeToken("scale.phi", "/tokens/global/base/scale.json", "1.618", "number"),
     makeToken(
       "font.size.scale.0",
       "/tokens/global/generated/typography-scale.json",
@@ -58,6 +59,18 @@ describe("getTokensStudioSets", () => {
       "/tokens/clients/chinmot-design/projects/website/colors.json",
       "{color.iris.500}",
     ),
+    makeToken(
+      "ease.standard.default",
+      "/tokens/global/base/animation.json",
+      "cubic-bezier(0.25, 0.1, 0.25, 1)",
+      "cubicBezier",
+    ),
+    makeToken(
+      "shadow.sm",
+      "/tokens/global/base/shadows.json",
+      "0 1px 2px 0 rgba(0,0,0,0.05)",
+      "boxShadow",
+    ),
   ];
 
   it("orders detailed Chinmot token sets for Tokens Studio layering", () => {
@@ -69,7 +82,10 @@ describe("getTokensStudioSets", () => {
 
     expect(sets.map((set) => [set.name, set.status])).toEqual([
       ["global/alias/colors", "source"],
+      ["global/base/animation", "source"],
       ["global/base/colors", "source"],
+      ["global/base/scale", "source"],
+      ["global/base/shadows", "source"],
       ["global/generated/typography-scale", "source"],
       ["clients/chinmot-design/colors", "source"],
       ["clients/chinmot-design/theme", "enabled"],
@@ -91,6 +107,11 @@ describe("getTokensStudioSets", () => {
       ["brand/chinmot-design", "enabled"],
       ["project/website", "enabled"],
     ]);
+    expect(sets.some((set) => set.json.includes('"ease"'))).toBe(
+      false,
+    );
+    expect(sets.some((set) => set.json.includes('"shadow"'))).toBe(false);
+    expect(sets.some((set) => set.json.includes('"scale"'))).toBe(true);
   });
 
   it("preserves raw references instead of flattening them", () => {
@@ -142,7 +163,10 @@ describe("getTokensStudioSets", () => {
 
     expect(Object.keys(parsed)).toEqual([
       "global/alias/colors",
+      "global/base/animation",
       "global/base/colors",
+      "global/base/scale",
+      "global/base/shadows",
       "global/generated/typography-scale",
       "clients/chinmot-design/colors",
       "clients/chinmot-design/theme",
