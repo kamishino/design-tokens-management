@@ -6,19 +6,19 @@
   --bgCanvas: #f4f4f4; /** Page background - lightest neutral */
   --bgSurface: #ffffff; /** Card/panel background - pure white */
   --bgSubtle: #e0e0e0; /** Sidebar/header background - subtle gray */
-  --bgBrandSection: #f0f6ff; /** Brand-colored section background */
+  --bgBrandSection: #f0f5ff; /** Tinted background for branded content sections and promotional callouts */
   --textPrimary: #1d1d1d; /** Main body text - highest contrast */
   --textSecondary: #6c6c6c; /** Metadata/secondary text */
   --textTertiary: #939393; /** Disabled/placeholder text */
   --textInverse: #ffffff; /** Text on dark backgrounds */
-  --textOnBrand: #ffffff; /** Text on brand-colored backgrounds */
+  --textOnBrand: #ffffff; /** High-contrast text color used on Chinmot brand backgrounds */
   --borderSubtle: #c9c9c9; /** Subtle borders - minimal contrast */
   --borderDefault: #aeaeae; /** Default border color */
   --borderStrong: #7f7f7f; /** Strong borders - higher contrast */
-  --borderFocus: #2b4d86; /** Focus ring/outline color */
-  --actionPrimaryBg: #2b4d86; /** Primary action button background */
-  --actionPrimaryText: #ffffff; /** Text on primary action button */
-  --actionPrimaryHover: #0c2f68; /** Primary action button hover state */
+  --borderFocus: #5482f2; /** Focus ring color for interactive Chinmot surfaces */
+  --actionPrimaryBg: #254fcb; /** Primary CTA background color for Chinmot interfaces */
+  --actionPrimaryText: #ffffff; /** Primary CTA text color for Chinmot interfaces */
+  --actionPrimaryHover: #071d7e; /** Hover state for primary Chinmot CTAs */
   --actionSecondaryBg: #e0e0e0; /** Secondary action button background */
   --actionSecondaryText: #1d1d1d; /** Text on secondary action button */
   --actionSecondaryHover: #c9c9c9; /** Secondary action button hover state */
@@ -40,7 +40,7 @@
   --statusInfoIcon: #2b4d86; /** Info icon color */
   --brandPrimary: #88acff; /** Primary brand color */
   --brandSecondary: #c7cfcb; /** Secondary brand color */
-  --brandAccent: #1f8055; /** Brand accent color */
+  --brandAccent: #fde191; /** Chinmot accent color for highlights, badges, and secondary brand moments */
   --typographyConfigScaleRatio: 1.25; /** Modular scale ratio for content typography - change this to adjust heading sizes */
   --typographyUiTextXs: 12px; /** Extra small UI text */
   --typographyUiTextSm: 14px; /** Small UI text */
@@ -344,9 +344,11 @@
   --spacing32: 128px; /** Step 32: 128px */
   --spacingPx: 1px; /** Hairline spacing (1px) */
   --spacing05: 2px; /** Step 0.5: 2px spacing */
-  --fontFamilyBase: -apple-system, BlinkMacSystemFont, sans-serif; /** Standard system sans-serif font stack for UI */
+  --fontFamilyBase: Manrope, -apple-system, BlinkMacSystemFont, sans-serif; /** Primary Chinmot typeface for UI and body copy with Vietnamese support */
   --fontFamilyMono: SFMono-Regular, Menlo, Monaco, Consolas, monospace; /** Monospace font stack for code blocks and technical data */
   --fontFamilySerif: Georgia, 'Times New Roman', Times, serif; /** Classic serif font stack for long-form reading */
+  --fontFamilyHeading: Manrope, -apple-system, BlinkMacSystemFont, sans-serif; /** Heading typeface for Chinmot interfaces using the same Vietnamese-safe family */
+  --fontFamilyDisplay: Manrope, -apple-system, BlinkMacSystemFont, sans-serif; /** Display typeface role for Tokens Studio and Figma handoff */
   --fontSizeRoot: 16px; /** Browser default font size for rem calculations */
   --fontSizeBasicXs: 12px; /** Extra small - captions, labels, helper text */
   --fontSizeBasicSm: 14px; /** Small - button labels, form inputs, secondary text */

@@ -1,0 +1,14 @@
+{
+  "brand": {
+    "primary": {
+      "$value": "{color.iris.500}",
+      "$type": "color",
+      "$description": "Primary brand color"
+    },
+    "secondary": {
+      "$value": "{color.brunswick-green.400}",
+      "$type": "color",
+      "$description": "Secondary brand color"
+    }
+  }
+}
