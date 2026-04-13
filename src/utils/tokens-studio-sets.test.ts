@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTokensStudioSets } from "./tokens-studio-sets";
+import { getTokensStudioBundle, getTokensStudioSets } from "./tokens-studio-sets";
 import type { TokenDoc } from "./token-parser";
 
 const makeToken = (
@@ -12,9 +12,10 @@ const makeToken = (
   name,
   path: name.split("."),
   value,
-  references: typeof value === "string" && value.startsWith("{")
-    ? [value.slice(1, -1)]
-    : [],
+  references:
+    typeof value === "string" && value.startsWith("{")
+      ? [value.slice(1, -1)]
+      : [],
   dependents: [],
   type,
   cssVariable: `--${name.replace(/\./g, "-")}`,
@@ -23,31 +24,52 @@ const makeToken = (
 });
 
 describe("getTokensStudioSets", () => {
-  it("orders Chinmot token sets for Tokens Studio layering", () => {
-    const tokens = [
-      makeToken("bg.canvas", "/tokens/global/alias/colors.json", "{color.neutral.50}"),
-      makeToken("font.size.scale.0", "/tokens/global/generated/typography-scale.json", "16px", "fontSizes"),
-      makeToken("color.iris.500", "/tokens/clients/chinmot-design/colors.json", "#88acff"),
-      makeToken("brand.accent", "/tokens/clients/chinmot-design/theme.json", "{color.iris.500}"),
-      makeToken(
-        "font.family.base",
-        "/tokens/clients/chinmot-design/typography.json",
-        "Manrope, sans-serif",
-        "fontFamilies",
-      ),
-      makeToken(
-        "brand.primary",
-        "/tokens/clients/chinmot-design/projects/website/colors.json",
-        "{color.iris.500}",
-      ),
-    ];
+  const chinmotTokens = [
+    makeToken("color.neutral.50", "/tokens/global/base/colors.json", "#f4f4f4"),
+    makeToken(
+      "font.size.scale.0",
+      "/tokens/global/generated/typography-scale.json",
+      "16px",
+      "fontSizes",
+    ),
+    makeToken(
+      "bg.canvas",
+      "/tokens/global/alias/colors.json",
+      "{color.neutral.50}",
+    ),
+    makeToken(
+      "color.iris.500",
+      "/tokens/clients/chinmot-design/colors.json",
+      "#88acff",
+    ),
+    makeToken(
+      "brand.accent",
+      "/tokens/clients/chinmot-design/theme.json",
+      "{color.iris.500}",
+    ),
+    makeToken(
+      "font.family.base",
+      "/tokens/clients/chinmot-design/typography.json",
+      "Manrope, sans-serif",
+      "fontFamilies",
+    ),
+    makeToken(
+      "brand.primary",
+      "/tokens/clients/chinmot-design/projects/website/colors.json",
+      "{color.iris.500}",
+    ),
+  ];
 
-    const sets = getTokensStudioSets(tokens, "chinmot-design/website");
+  it("orders detailed Chinmot token sets for Tokens Studio layering", () => {
+    const sets = getTokensStudioSets(
+      chinmotTokens,
+      "chinmot-design/website",
+      "detailed",
+    );
 
-    expect(
-      sets.map((set) => [set.name, set.status]),
-    ).toEqual([
+    expect(sets.map((set) => [set.name, set.status])).toEqual([
       ["global/alias/colors", "source"],
+      ["global/base/colors", "source"],
       ["global/generated/typography-scale", "source"],
       ["clients/chinmot-design/colors", "source"],
       ["clients/chinmot-design/theme", "enabled"],
@@ -56,32 +78,96 @@ describe("getTokensStudioSets", () => {
     ]);
   });
 
-  it("preserves raw references instead of flattening them", () => {
-    const tokens = [
-      makeToken("color.iris.500", "/tokens/clients/chinmot-design/colors.json", "#88acff"),
-      makeToken(
-        "brand.primary",
-        "/tokens/clients/chinmot-design/projects/website/colors.json",
-        "{color.iris.500}",
-      ),
-    ];
-
-    const sets = getTokensStudioSets(tokens, "chinmot-design/website");
-    const websiteSet = sets.find(
-      (set) => set.name === "clients/chinmot-design/projects/website/colors",
+  it("creates four simplified designer-facing token sets", () => {
+    const sets = getTokensStudioSets(
+      chinmotTokens,
+      "chinmot-design/website",
+      "simple",
     );
+
+    expect(sets.map((set) => [set.name, set.status])).toEqual([
+      ["core/primitives", "source"],
+      ["core/semantic", "source"],
+      ["brand/chinmot-design", "enabled"],
+      ["project/website", "enabled"],
+    ]);
+  });
+
+  it("preserves raw references instead of flattening them", () => {
+    const sets = getTokensStudioSets(
+      chinmotTokens,
+      "chinmot-design/website",
+      "simple",
+    );
+    const websiteSet = sets.find((set) => set.name === "project/website");
 
     expect(websiteSet?.json).toContain('"$value": "{color.iris.500}"');
   });
 
-  it("limits global exports to global token sets only", () => {
-    const tokens = [
-      makeToken("bg.canvas", "/tokens/global/alias/colors.json", "{color.neutral.50}"),
-      makeToken("color.iris.500", "/tokens/clients/chinmot-design/colors.json", "#88acff"),
-    ];
+  it("limits global simple exports to core token sets only", () => {
+    const sets = getTokensStudioSets(chinmotTokens, "global", "simple");
 
-    const sets = getTokensStudioSets(tokens, "global");
+    expect(sets.map((set) => set.name)).toEqual([
+      "core/primitives",
+      "core/semantic",
+    ]);
+  });
 
-    expect(sets.map((set) => set.name)).toEqual(["global/alias/colors"]);
+  it("builds one simple Tokens Studio file with the expected set keys", () => {
+    const bundle = getTokensStudioBundle(
+      chinmotTokens,
+      "chinmot-design/website",
+      "simple",
+    );
+    const parsed = JSON.parse(bundle.json) as Record<string, unknown>;
+
+    expect(bundle.downloadName).toBe(
+      "tokens-studio--chinmot-design--website--simple.json",
+    );
+    expect(Object.keys(parsed)).toEqual([
+      "core/primitives",
+      "core/semantic",
+      "brand/chinmot-design",
+      "project/website",
+    ]);
+  });
+
+  it("builds one detailed Tokens Studio file with one key per authored set", () => {
+    const bundle = getTokensStudioBundle(
+      chinmotTokens,
+      "chinmot-design/website",
+      "detailed",
+    );
+    const parsed = JSON.parse(bundle.json) as Record<string, unknown>;
+
+    expect(Object.keys(parsed)).toEqual([
+      "global/alias/colors",
+      "global/base/colors",
+      "global/generated/typography-scale",
+      "clients/chinmot-design/colors",
+      "clients/chinmot-design/theme",
+      "clients/chinmot-design/typography",
+      "clients/chinmot-design/projects/website/colors",
+    ]);
+  });
+
+  it("preserves raw references in the combined export", () => {
+    const bundle = getTokensStudioBundle(
+      chinmotTokens,
+      "chinmot-design/website",
+      "simple",
+    );
+
+    expect(bundle.json).toContain('"$value": "{color.iris.500}"');
+  });
+
+  it("limits global combined exports to global token sets only", () => {
+    const bundle = getTokensStudioBundle(chinmotTokens, "global", "simple");
+    const parsed = JSON.parse(bundle.json) as Record<string, unknown>;
+
+    expect(Object.keys(parsed)).toEqual([
+      "core/primitives",
+      "core/semantic",
+    ]);
   });
 });

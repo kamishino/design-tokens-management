@@ -30,7 +30,9 @@ import {
 } from "../../utils/exporters/figma-tokens";
 import { getProjectBrand, getProjectSourceRoot } from "../../utils/project-manifest";
 import {
+  getTokensStudioBundle,
   getTokensStudioSets,
+  type TokensStudioExportProfile,
   type TokensStudioSet,
 } from "../../utils/tokens-studio-sets";
 import { FigmaExportPanel } from "./FigmaExportPanel";
@@ -63,6 +65,8 @@ export const ExportModal = ({
 }: ExportModalProps) => {
   const [activeTab, setActiveTab] = useState<"studio" | "figma">("studio");
   const [selectedTarget, setSelectedTarget] = useState<string>("global");
+  const [studioProfile, setStudioProfile] =
+    useState<TokensStudioExportProfile>("simple");
   const [selectedSetName, setSelectedSetName] = useState<string>("");
   const [copied, setCopied] = useState(false);
   const {
@@ -107,9 +111,26 @@ export const ExportModal = ({
   }, [manifest]);
 
   const tokenStudioSets = useMemo(
-    () => getTokensStudioSets(globalTokens, selectedTarget),
-    [globalTokens, selectedTarget],
+    () => getTokensStudioSets(globalTokens, selectedTarget, studioProfile),
+    [globalTokens, selectedTarget, studioProfile],
   );
+  const tokenStudioBundle = useMemo(
+    () => getTokensStudioBundle(globalTokens, selectedTarget, studioProfile),
+    [globalTokens, selectedTarget, studioProfile],
+  );
+
+  const studioProfileLabel =
+    studioProfile === "simple" ? "Simple" : "Detailed";
+  const studioPanelTitle =
+    studioProfile === "simple" ? "Figma-Friendly Sets" : "Detailed Source Sets";
+  const studioPanelDescription =
+    studioProfile === "simple"
+      ? "Use the simplified set package for Tokens Studio when designers need a small, override-friendly stack instead of every authored file."
+      : "Use the detailed package when you need one set per authored file and want the full source-level layering visible in Tokens Studio.";
+  const primaryDownloadLabel =
+    studioProfile === "simple"
+      ? "Download Tokens Studio File"
+      : "Download Detailed Tokens File";
 
   const resolvedSetName =
     tokenStudioSets.some((set) => set.name === selectedSetName)
@@ -136,7 +157,11 @@ export const ExportModal = ({
     downloadJson(activeTokenSet.downloadName, activeTokenSet.json);
   };
 
-  const handleDownloadAll = () => {
+  const handleDownloadStudioFile = () => {
+    downloadJson(tokenStudioBundle.downloadName, tokenStudioBundle.json);
+  };
+
+  const handleDownloadSetPackage = () => {
     tokenStudioSets.forEach((set, index) => {
       setTimeout(() => {
         downloadJson(set.downloadName, set.json);
@@ -446,30 +471,66 @@ export const ExportModal = ({
                       borderColor="whiteAlpha.100"
                     >
                       <VStack align="stretch" gap={3}>
-                        <HStack justify="space-between">
+                        <HStack justify="space-between" align="start">
+                          <VStack align="start" gap={2}>
+                            <HStack gap={2}>
+                              <Badge
+                                variant="surface"
+                                borderRadius="md"
+                                px={2}
+                                py={0.5}
+                                bg="blue.500/20"
+                                color="blue.300"
+                              >
+                                {studioPanelTitle}
+                              </Badge>
+                              <Badge
+                                variant="surface"
+                                borderRadius="md"
+                                px={2}
+                                py={0.5}
+                                bg="orange.500/20"
+                                color="orange.300"
+                              >
+                                Raw References Preserved
+                              </Badge>
+                              <Badge
+                                variant="surface"
+                                borderRadius="md"
+                                px={2}
+                                py={0.5}
+                                bg="whiteAlpha.200"
+                                color="whiteAlpha.900"
+                              >
+                                {studioProfileLabel} Profile
+                              </Badge>
+                            </HStack>
+                            <Text fontSize="12px" color="whiteAlpha.700">
+                              {studioPanelDescription}
+                            </Text>
+                          </VStack>
                           <HStack gap={2}>
-                            <Badge
-                              variant="surface"
-                              borderRadius="md"
-                              px={2}
-                              py={0.5}
-                              bg="blue.500/20"
-                              color="blue.300"
+                            <HStack
+                              gap={1}
+                              p={1}
+                              borderRadius="xl"
+                              bg="whiteAlpha.100"
                             >
-                              Token Sets Package
-                            </Badge>
-                            <Badge
-                              variant="surface"
-                              borderRadius="md"
-                              px={2}
-                              py={0.5}
-                              bg="orange.500/20"
-                              color="orange.300"
-                            >
-                              Raw References Preserved
-                            </Badge>
-                          </HStack>
-                          <HStack gap={2}>
+                              {(["simple", "detailed"] as const).map((profile) => {
+                                const isActive = studioProfile === profile;
+                                return (
+                                  <Button
+                                    key={profile}
+                                    size="xs"
+                                    variant={isActive ? "solid" : "ghost"}
+                                    colorPalette={isActive ? "blue" : "gray"}
+                                    onClick={() => setStudioProfile(profile)}
+                                  >
+                                    {profile === "simple" ? "Simple" : "Detailed"}
+                                  </Button>
+                                );
+                              })}
+                            </HStack>
                             <Button
                               size="xs"
                               variant="outline"
@@ -500,10 +561,10 @@ export const ExportModal = ({
                           </HStack>
                         </HStack>
                         <Text fontSize="12px" color="whiteAlpha.700">
-                          Tokens Studio works best here as layered token sets.
-                          Source sets feed references, enabled sets define the
-                          usable Chinmot and website values, and the lowest
-                          enabled set wins.
+                          The primary download creates one importable JSON file
+                          containing all sets for the selected profile. After
+                          import, designers may still need to mark sets as
+                          source or enabled inside Tokens Studio.
                         </Text>
                       </VStack>
                     </Box>
@@ -583,8 +644,21 @@ export const ExportModal = ({
                                     }
                                     fontFamily="'Space Mono', monospace"
                                   >
-                                    {set.sourceFile}
+                                    {set.sourceFile ??
+                                      `${set.sourceFiles.length} source files`}
                                   </Text>
+                                  {set.description && (
+                                    <Text
+                                      fontSize="10px"
+                                      color={
+                                        isActive
+                                          ? "blue.100"
+                                          : "whiteAlpha.700"
+                                      }
+                                    >
+                                      {set.description}
+                                    </Text>
+                                  )}
                                 </VStack>
                               </Box>
                             );
@@ -629,6 +703,11 @@ export const ExportModal = ({
                               <Text fontSize="sm" color="white" fontWeight="700">
                                 {activeTokenSet?.name || "No token set selected"}
                               </Text>
+                              {activeTokenSet?.description && (
+                                <Text fontSize="12px" color="whiteAlpha.700">
+                                  {activeTokenSet.description}
+                                </Text>
+                              )}
                             </VStack>
                             {activeTokenSet && (
                               <Badge
@@ -685,16 +764,26 @@ export const ExportModal = ({
                   Cancel
                 </Button>
                 <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={tokensLoading || tokenStudioSets.length === 0}
+                  onClick={handleDownloadSetPackage}
+                  gap={2}
+                  borderRadius="xl"
+                >
+                  <LuDownload size={16} /> Download Set Package
+                </Button>
+                <Button
                   colorPalette="blue"
                   size="md"
-                  disabled={tokensLoading}
-                  onClick={handleDownloadAll}
+                  disabled={tokensLoading || tokenStudioSets.length === 0}
+                  onClick={handleDownloadStudioFile}
                   gap={2}
                   px={8}
                   borderRadius="xl"
                   fontWeight="black"
                 >
-                  <LuDownload size={18} /> Download All Token Sets
+                  <LuDownload size={18} /> {primaryDownloadLabel}
                 </Button>
               </HStack>
             </Box>
