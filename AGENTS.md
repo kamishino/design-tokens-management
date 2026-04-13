@@ -1,135 +1,112 @@
-# AGENTS.md
+# Repo Contract
 
-> Operational guide for AI agents in this repository.
-> Focus: predictable execution, KamiFlow artifacts, and strict task closure.
+This repository uses the installed `kamiflow-core` client-repo workflow.
+Treat this file as the repo-level operating contract for agent work in `D:\Tools\design-tokens-management`.
 
-## Purpose
+## Ownership
 
-This project uses specialized agents with a KamiFlow-style lifecycle.  
-Every meaningful task should be traceable from idea to handoff with clear artifacts and verifiable outcomes.
+- `AGENTS.md`
+  - repo rules, operating behavior, and workflow boundaries
+- `.local/project.md`
+  - curated human-facing project memory
+- `.local/plans/*.md`
+  - active task execution state
+- `.local/plans/done/**/*.md`
+  - archived PASS plans
 
-## Rule Source Of Truth
+Read `AGENTS.md` first, then `.local/project.md`, then the active plan.
 
-Codex must treat these as mandatory project policy:
+## Source Of Truth
 
-1. `AGENTS.md` (this file) — workflow + closure contract.
-2. `.agent/config.json` — active `guardRails` and workflow registry.
-3. `.agent/rules/*.md` — rule documents listed under `guardRails`.
-4. `.agent/workflows/*.md` — execution patterns for commands like `/kamiflow`.
+Use these in order for workflow behavior in this repo:
 
-If there is a conflict, follow instruction priority from runtime (system/developer), then apply this project policy.
+1. `AGENTS.md`
+2. `.local/project.md`
+3. `.local/plans/*.md`
+4. `.agents/skills/kamiflow-core/SKILL.md`
+5. `.agents/skills/kamiflow-core/references/*.md`
 
-## Core Workflow (KamiFlow)
+Do not route new work through legacy `.agent`, `.kamiflow`, or `.memory` task artifacts.
 
-Use this sequence for feature or bug work:
+## Command Boundary
 
-1. `S1 IDEA`
-- Clarify objective, constraints, risks, and acceptance criteria.
-- Output: `.kamiflow/tasks/<ID>-S1-IDEA-<slug>.md`
+- Install or refresh the workflow runtime:
+  - `npx --package @kamishino/kamiflow-core kamiflow-core install --project .`
+- Recover the project brief or active plan:
+  - `node .agents/skills/kamiflow-core/scripts/ensure-plan.mjs --project .`
+- Inspect the next suggested slice:
+  - `node .agents/skills/kamiflow-core/scripts/next-plan.mjs --project . --format text`
+- Check build readiness:
+  - `node .agents/skills/kamiflow-core/scripts/ready-check.mjs --project .`
+- Check closeout status:
+  - `node .agents/skills/kamiflow-core/scripts/check-closeout.mjs --project .`
+- Check closeout and archive on PASS:
+  - `node .agents/skills/kamiflow-core/scripts/check-closeout.mjs --project . --archive-if-pass`
+- Inspect finish guidance:
+  - `node .agents/skills/kamiflow-core/scripts/finish-status.mjs --project .`
+- Use release closeout only if SemVer workflow is explicitly enabled later:
+  - `node .agents/skills/kamiflow-core/scripts/version-closeout.mjs --project .`
 
-2. `S2 SPEC`
-- Define implementation plan, files touched, test plan, rollback plan.
-- Output: `.kamiflow/tasks/<ID>-S2-SPEC-<slug>.md`
+## Release Policy
 
-3. `S3 BUILD`
-- Implement changes incrementally.
-- Keep commits scoped and reversible.
-- Output: `.kamiflow/tasks/<ID>-S3-BUILD-<slug>.md`
+- SemVer Workflow: disabled
+- Version Files: package.json, package-lock.json
+- Pre-1.0 Policy: strict
+- Release History: separate-release-commit-and-tag
 
-4. `S4 HANDOFF`
-- Summarize what shipped, validation evidence, residual risks, and next actions.
-- Output: `.kamiflow/tasks/<ID>-S4-HANDOFF-<slug>.md`
+Leave SemVer workflow disabled unless this repo intentionally opts into release-only closeout.
 
-## Task Intake Gate (Before S1)
+## Route Model
 
-Classify the request before starting work:
+Use one route per response:
 
-- Use `/quick-fix` only when **all 5** are true:
-  - Single file affected
-  - < 50 lines of change
-  - No API/schema changes
-  - No security implications
-  - No cross-module dependencies
-- Otherwise, default to `/kamiflow` with full S1-S4 artifacts.
-- If uncertain, treat as meaningful work and use `/kamiflow`.
+- `fast path`
+  - status, diff, summary, `commit please`, `release please`, `finish please`, `open plan view`
+- `start`
+  - bounded but still unclear direction, scope, or success shape
+- `research`
+  - missing facts, comparisons, or root-cause analysis
+- `plan`
+  - decision-complete implementation planning with tasks and validation
+- `build`
+  - execute one approved slice
+- `fix`
+  - repair a concrete issue or regression
+- `check`
+  - validate behavior and decide PASS or BLOCK
 
-### Task Artifact Requirement
+Use the lightest safe lane. Keep explicit operational asks on the fast path even if an active plan exists.
 
-For every S1-S4 file, include a `## Rules Applied` section that lists which `.agent/rules/*` documents were applied and how.
+## Working Rules
 
-## Agent Roles (Recommended Routing)
-
-- `planner`: scope, breakdown, sequencing, estimates.
-- `architect`: boundaries, abstractions, refactors, design tradeoffs.
-- `debugger`: root cause analysis and bug isolation.
-- `Tester`: test strategy, coverage, flaky test hardening.
-- `reviewer`: code quality, regression checks, PR risk review.
-- `shipper`: release notes, versioning, deployment readiness.
-- `writer` / `Documentation Writer`: READMEs, guides, changelog, ADR updates.
-- `Security Auditor`: threat/risk checks, secret handling, auth/security review.
-
-## Task Closure Protocol (Mandatory)
-
-Before marking a task complete, agents must do all of the following:
-
-1. Update tracker
-- Update `.memory/todo.md` with `In Progress`, `Pending`, `Completed` deltas.
-
-2. Run validation
-- Minimum: `npm run test`.
-- For feature/infrastructure/build-impacting changes: `npm run build`.
-
-3. Keep commits task-scoped
-- Commit only files related to the task.
-- Do not include unrelated local changes.
-- Only commit when the user explicitly requests a commit.
-
-4. Report closure evidence
-- Provide:
-  - files changed
-  - tests/build results
-  - commit hash
-  - remaining open items
-
-5. Archive task artifacts
-- After S4 + validation are complete, move task artifacts from `.kamiflow/tasks/` to `.kamiflow/archive/`.
-- Keep `.kamiflow/tasks/.gitkeep` as the only long-lived file in `tasks/`.
-
-Automation commands:
-- `npm run task:start -- --task=<ID> --slug=<slug> [--title="..."]` scaffolds S1-S4 artifacts and updates `.memory/todo.md`.
-- `npm run task:archive -- --task=<ID>` archives S1-S4 artifacts from `tasks/` to `archive/`.
-- `npm run task:verify` checks tracker + optional KamiFlow artifacts.
-- `npm run task:close -- --task=<ID>` runs test, build, task verification, archive, and final verification.
-- Optional: `npm run task:verify -- --task=<ID>` enforces S1-S4 artifacts and per-phase section requirements for a task ID from either `tasks/` or `archive/`.
-- Optional: `npm run task:verify -- --task=<ID> --no-strict` downgrades to compatibility checks for legacy artifacts.
-- With `--task=<ID>`, verification also enforces guard-rail references from `.agent/config.json`.
-
-## Commit Convention
-
-Preferred format:
-
-`<type>(<scope>): <description> (Task <ID>)`
-
-Examples:
-- `feat(export): add figma pre-export validation gate (Task 141)`
-- `fix(workspace): block global token delete in UI (Task 142)`
-- `test(sync): add global guard route coverage (Task 143)`
-
-## Safety Rules
-
-- Never run destructive git commands unless explicitly requested.
-- Never revert unrelated user changes.
-- Never auto-commit based on workflow text; prepare commit content and wait for explicit user request.
-- Preserve path safety checks for file I/O.
-- For global token operations, keep restore/backup mechanisms intact.
+- Keep claims evidence-backed.
+- Keep long-lived product direction in `.local/project.md`, not in `AGENTS.md`.
+- Keep plans tied to `.local/project.md` with a short `Project Fit` section.
+- Update `.local/project.md` only when priorities, guardrails, open questions, or durable decisions changed.
+- Reuse the active plan unless scope is intentionally split.
+- Before `build` or `fix`, the active plan must already be decision-complete.
+- Treat a failing `ready-check.mjs` result as a hard stop for implementation in that response.
+- Do not reintroduce legacy bootstrap commands or task-ID artifact requirements.
 
 ## Project Conventions
 
 - Use feature-oriented structure under `src/`.
-- Keep token references path-stable and deterministic.
-- API errors should be structured JSON with `error` + `code`.
+- Keep token references path-stable and deterministic across global, client, and project layers.
+- Preserve backup and restore protections for global token operations.
 - Prefer explicit validation and guardrails over implicit behavior.
+- Keep API error payloads structured as JSON with `error` and `code`.
+- Treat token build, sync, and export behavior as safety-sensitive workflow surfaces.
+
+## Safety
+
+- Never run destructive git commands unless explicitly requested.
+- Never revert unrelated user changes.
+- Never auto-commit because a workflow says to do so.
+- Only commit when the user explicitly requests a commit.
+- Do not rewrite `.local/project.md` or active plans wholesale when a targeted edit is sufficient.
+- Keep file I/O path safety checks intact.
 
 ## Maintenance
 
-If agent registry is regenerated by `agk agents`, re-apply this workflow policy section to keep operational consistency.
+- If the `kamiflow-core` skill is missing or damaged, reinstall it instead of recreating a custom workflow layer.
+- If the repo later opts into SemVer closeout, update this file and the active plan contract together.

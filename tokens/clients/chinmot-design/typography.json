@@ -1,0 +1,21 @@
+{
+  "font": {
+    "family": {
+      "base": {
+        "$value": "Manrope, -apple-system, BlinkMacSystemFont, sans-serif",
+        "$type": "fontFamilies",
+        "$description": "Primary Chinmot typeface for UI and body copy with Vietnamese support"
+      },
+      "heading": {
+        "$value": "Manrope, -apple-system, BlinkMacSystemFont, sans-serif",
+        "$type": "fontFamilies",
+        "$description": "Heading typeface for Chinmot interfaces using the same Vietnamese-safe family"
+      },
+      "display": {
+        "$value": "Manrope, -apple-system, BlinkMacSystemFont, sans-serif",
+        "$type": "fontFamilies",
+        "$description": "Display typeface role for Tokens Studio and Figma handoff"
+      }
+    }
+  }
+}

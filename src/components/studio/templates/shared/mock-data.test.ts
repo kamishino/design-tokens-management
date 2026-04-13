@@ -12,12 +12,13 @@ describe('generateStudioMockData', () => {
     expect(typeof data.product.name).toBe('string');
     expect(data.dashboard.recentTransactions).toHaveLength(8);
     expect(data.brand.tagline).toBeDefined();
+    expect(data.product.relatedProducts).toHaveLength(4);
   });
 
-  it('should generate unique data each time', () => {
+  it('should return deterministic demo data', () => {
     const data1 = generateStudioMockData();
     const data2 = generateStudioMockData();
     
-    expect(data1.product.name).not.toBe(data2.product.name);
+    expect(data1).toEqual(data2);
   });
 });

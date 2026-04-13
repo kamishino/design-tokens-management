@@ -11,8 +11,9 @@ import {
   DialogRoot,
   DialogTitle,
 } from "../ui/dialog";
-import { toaster } from "../ui/toaster";
-import type { Manifest, Project } from "../../schemas/manifest";
+import { toaster } from "../ui/toaster-store";
+import type { Manifest } from "../../schemas/manifest";
+import { DEFAULT_PROJECT_BRAND, getProjectBrand } from "../../utils/project-manifest";
 
 interface ClientProjectManagerProps {
   manifest: Manifest;
@@ -40,8 +41,6 @@ interface ClientGroup {
   projectCount: number;
 }
 
-const DEFAULT_BRAND = "core";
-
 function normalizeSegment(value: string): string {
   return value
     .toLowerCase()
@@ -50,17 +49,6 @@ function normalizeSegment(value: string): string {
     .replace(/[^a-z0-9-]/g, "")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
-}
-
-function getProjectBrand(project: Project): string {
-  const metadata = project.metadata;
-  if (metadata && typeof metadata === "object") {
-    const maybeBrand = (metadata as Record<string, unknown>).brand;
-    if (typeof maybeBrand === "string" && maybeBrand.trim()) {
-      return maybeBrand;
-    }
-  }
-  return DEFAULT_BRAND;
 }
 
 function formatBuildDate(value: string): string {
@@ -118,7 +106,7 @@ export const ClientProjectManager = ({
   const [isCreating, setIsCreating] = useState(false);
   const [wizardError, setWizardError] = useState("");
   const [clientIdInput, setClientIdInput] = useState("");
-  const [brandIdInput, setBrandIdInput] = useState(DEFAULT_BRAND);
+  const [brandIdInput, setBrandIdInput] = useState(DEFAULT_PROJECT_BRAND);
   const [projectIdInput, setProjectIdInput] = useState("");
   const [templateInput, setTemplateInput] = useState("product-ui");
 
@@ -174,7 +162,9 @@ export const ClientProjectManager = ({
   const resetWizard = () => {
     setWizardError("");
     setClientIdInput(clientFilter === "all" ? "" : clientFilter);
-    setBrandIdInput(brandFilter === "all" ? DEFAULT_BRAND : brandFilter);
+    setBrandIdInput(
+      brandFilter === "all" ? DEFAULT_PROJECT_BRAND : brandFilter,
+    );
     setProjectIdInput("");
     setTemplateInput("product-ui");
   };
@@ -186,7 +176,7 @@ export const ClientProjectManager = ({
 
   const handleCreateProject = async () => {
     const clientId = normalizeSegment(clientIdInput);
-    const brandId = normalizeSegment(brandIdInput) || DEFAULT_BRAND;
+    const brandId = normalizeSegment(brandIdInput) || DEFAULT_PROJECT_BRAND;
     const projectId = normalizeSegment(projectIdInput);
 
     if (!clientId || !projectId) {

@@ -1,14 +1,12 @@
 import type { FileNode } from "./path-tree";
+import { getTokenFilePaths, getDynamicTokenFiles as getTokenEntries } from "./token-data";
 
 /**
  * Dynamically discovers all JSON files in the /tokens directory using Vite's globbing.
  * This ensures the UI always mirrors the actual file system.
  */
 export const getDynamicTokenTree = (): FileNode[] => {
-  // Vite-specific glob to find all JSON files in the tokens directory
-  // We use eager: true to get the modules immediately, though we only need the keys
-  const modules = import.meta.glob("/tokens/**/*.json");
-  const paths = Object.keys(modules);
+  const paths = getTokenFilePaths();
 
   const root: FileNode[] = [];
 
@@ -66,9 +64,5 @@ export const getDynamicTokenTree = (): FileNode[] => {
  * Returns a flat list of all JSON token files found in the tokens/ directory.
  */
 export const getDynamicTokenFiles = (): { path: string; name: string }[] => {
-  const modules = import.meta.glob("/tokens/**/*.json");
-  return Object.keys(modules).map((path) => ({
-    path,
-    name: path.split("/").pop() || "",
-  }));
+  return getTokenEntries().map(({ path, name }) => ({ path, name }));
 };

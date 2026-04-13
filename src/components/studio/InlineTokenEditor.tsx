@@ -1,7 +1,7 @@
 import { Box, VStack, HStack, Text, Input } from "@chakra-ui/react";
 import { useState, useEffect, useRef } from "react";
 import { LuCheck, LuX, LuPencil } from "react-icons/lu";
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 import type { TokenDoc } from "../../utils/token-parser";
 
 interface InlineTokenEditorProps {

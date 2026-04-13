@@ -10,7 +10,6 @@ import {
 import type { StudioMockData } from "./shared/mock-data";
 import { Tabs } from "@chakra-ui/react";
 import { useState } from 'react';
-import { faker } from '@faker-js/faker';
 
 /**
  * High-Fidelity Product Detail Template
@@ -240,17 +239,17 @@ export const ProductDetail = ({ data }: { data: StudioMockData }) => {
         <Box mt={32} pt={20} borderTop="1px solid" borderColor="gray.100">
           <Heading size="xl" mb={12} letterSpacing="tight" color="var(--text-primary)">Complete the Look</Heading>
           <SimpleGrid columns={{ base: 2, md: 4 }} gap={8}>
-            {[1,2,3,4].map(i => (
-              <VStack key={i} align="start" gap={4} role="group" cursor="pointer">
+            {data.product.relatedProducts.map((item) => (
+              <VStack key={item.name} align="start" gap={4} role="group" cursor="pointer">
                 <Box bg="gray.50" borderRadius="var(--radius3)" overflow="hidden" w="full" position="relative">
-                  <Image src={data.product.image} filter="grayscale(0.5)" _groupHover={{ filter: "grayscale(0)", transform: "scale(1.05)" }} transition="all 0.5s" />
+                  <Image src={item.image} filter="grayscale(0.5)" _groupHover={{ filter: "grayscale(0)", transform: "scale(1.05)" }} transition="all 0.5s" />
                   <Float placement="bottom-end" offset={4}>
                     <Button size="xs" bg="var(--bg-canvas)" color="var(--text-primary)" border="1px solid" borderColor="var(--brand-secondary)" borderRadius="full" boxShadow="md" fontWeight="bold">Quick Add</Button>
                   </Float>
                 </Box>
                 <VStack align="start" gap={0}>
-                  <Text fontWeight="bold" fontSize="sm" color="var(--text-primary)">{faker.commerce.productName()}</Text>
-                  <Text color="var(--brand-accent)" fontSize="xs" fontWeight="bold">{data.product.price}</Text>
+                  <Text fontWeight="bold" fontSize="sm" color="var(--text-primary)">{item.name}</Text>
+                  <Text color="var(--brand-accent)" fontSize="xs" fontWeight="bold">{item.price}</Text>
                 </VStack>
               </VStack>
             ))}

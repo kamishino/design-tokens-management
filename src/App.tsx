@@ -1,14 +1,25 @@
 import { useState, useEffect, useCallback } from "react";
-import { Spinner, Center, Text } from "@chakra-ui/react";
 import type { Manifest } from "./schemas/manifest";
 import { useTokenLoader } from "./hooks/useTokenLoader";
 import { usePersistentPlayground } from "./hooks/usePersistentPlayground";
 import { WorkspaceLayout } from "./components/workspace/WorkspaceLayout";
 
+async function fetchManifest(): Promise<Manifest | null> {
+  try {
+    const response = await fetch("/tokens/manifest.json");
+    const data = (await response.json()) as Manifest;
+    return data;
+  } catch (error) {
+    console.error("Failed to load manifest:", error);
+    return null;
+  }
+}
+
 function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
+  const [manifestLoading, setManifestLoading] = useState(true);
+  const [manifestError, setManifestError] = useState(false);
   const [selectedProject, setSelectedProject] = useState<string>("");
-  const [loading, setLoading] = useState(true);
   const [, setRecentProjects] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem("kami_recent_projects");
@@ -50,48 +61,49 @@ function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [undo, redo]);
 
-  // Fetch manifest
-  const loadManifest = useCallback(async () => {
-    try {
-      const response = await fetch("/tokens/manifest.json");
-      const data = (await response.json()) as Manifest;
-      setManifest(data);
-    } catch (error) {
-      console.error("Failed to load manifest:", error);
+  const loadManifest = useCallback(async (showLoading = true) => {
+    if (showLoading) {
+      setManifestLoading(true);
     }
+    setManifestError(false);
+    const nextManifest = await fetchManifest();
+    setManifest(nextManifest);
+    setManifestError(nextManifest === null);
+    setManifestLoading(false);
   }, []);
 
   useEffect(() => {
-    setLoading(true);
-    loadManifest().finally(() => setLoading(false));
-  }, [loadManifest]);
+    let cancelled = false;
+
+    const bootstrapManifest = async () => {
+      const nextManifest = await fetchManifest();
+      if (cancelled) {
+        return;
+      }
+
+      setManifest(nextManifest);
+      setManifestError(nextManifest === null);
+      setManifestLoading(false);
+    };
+
+    void bootstrapManifest();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const currentPath = manifest?.projects[selectedProject]?.path;
   useTokenLoader(currentPath);
 
-  if (loading)
-    return (
-      <Center h="100vh">
-        <Spinner size="xl" />
-      </Center>
-    );
-
-  if (!manifest)
-    return (
-      <Center h="100vh" p={6}>
-        <Text color="red.500" fontSize="sm" textAlign="center">
-          Failed to load token manifest. Check `public/tokens/manifest.json` and
-          retry.
-        </Text>
-      </Center>
-    );
-
   return (
     <WorkspaceLayout
       manifest={manifest}
+      manifestLoading={manifestLoading}
+      manifestError={manifestError}
       selectedProject={selectedProject}
       onProjectChange={handleProjectChange}
-      onManifestRefresh={loadManifest}
+      onManifestRefresh={() => loadManifest()}
       overrides={overrides}
       updateOverride={updateOverride}
       discardOverride={discardOverride}

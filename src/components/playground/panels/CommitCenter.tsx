@@ -5,7 +5,7 @@ import {
 import { useMemo, useState } from "react";
 import { LuSave, LuRefreshCw, LuArrowRight, LuTriangleAlert } from "react-icons/lu";
 import type { TokenDoc } from "../../../utils/token-parser";
-import { toaster } from "../../ui/toaster";
+import { toaster } from "../../ui/toaster-store";
 
 interface CommitCenterProps {
   overrides: Record<string, string | number>;

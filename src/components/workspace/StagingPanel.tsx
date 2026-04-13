@@ -11,7 +11,7 @@ import {
 import { Button } from "../ui/button";
 import type { TokenDoc } from "../../utils/token-parser";
 import type { TokenOverrides } from "../../schemas/manifest";
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 
 interface PendingChange {
   id: string;

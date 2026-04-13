@@ -1,10 +1,11 @@
 !.gemini/
-!.kamiflow/archive/
-!.kamiflow/ideas/
-!.kamiflow/tasks/
-!.kamiflow/handoff_logs/
-!.kamiflow/docs/
-!.kamiflow/agents/
+!.agents/
+!.agents/skills/
+!.agents/skills/kamiflow-core/
+!.local/project.md
+!.local/plans/
+!.local/plans/done/
+!.local/plan-view/
 !.kamirc.json
 
 !dist/

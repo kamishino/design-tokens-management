@@ -34,4 +34,24 @@ describe('useColorSync', () => {
     expect(result.current.coords.hex.toLowerCase()).toBe('#ffffff');
     expect(result.current.coords.hsl.l).toBe(100);
   });
+
+  it('should prefer external color changes until the next local edit', () => {
+    const { result, rerender } = renderHook(
+      ({ color }) => useColorSync(color),
+      { initialProps: { color: '#ff0000' } },
+    );
+
+    act(() => {
+      result.current.updateFromHex('#00ff00');
+    });
+    expect(result.current.coords.hex.toLowerCase()).toBe('#00ff00');
+
+    rerender({ color: '#0000ff' });
+    expect(result.current.coords.hex.toLowerCase()).toBe('#0000ff');
+
+    act(() => {
+      result.current.updateFromHex('#ffff00');
+    });
+    expect(result.current.coords.hex.toLowerCase()).toBe('#ffff00');
+  });
 });

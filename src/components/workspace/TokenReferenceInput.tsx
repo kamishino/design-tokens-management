@@ -39,7 +39,7 @@ export const TokenReferenceInput = ({
             (t) =>
               t.path.join(".").toLowerCase().includes(query) ||
               t.name.toLowerCase().includes(query) ||
-              t.value.toString().toLowerCase().includes(query),
+              String(t.value ?? "").toLowerCase().includes(query),
           )
           .slice(0, 15) // Limit to 15 suggestions
       : [];
@@ -169,12 +169,13 @@ export const TokenReferenceInput = ({
                     >
                       {token.path.join(".")}
                     </Text>
-                    {token.type === "color" && (
+                    {token.type === "color" &&
+                      typeof token.resolvedValue === "string" && (
                       <Box
                         w={3}
                         h={3}
                         borderRadius="sm"
-                        bg={token.resolvedValue as string}
+                        bg={token.resolvedValue}
                         border="1px solid"
                         borderColor="blackAlpha.200"
                       />

@@ -1,0 +1,47 @@
+{
+  "brand": {
+    "accent": {
+      "$value": "{color.tan-gerine-yellow.300}",
+      "$type": "color",
+      "$description": "Chinmot accent color for highlights, badges, and secondary brand moments"
+    }
+  },
+  "bg": {
+    "brand-section": {
+      "$value": "{color.iris.100}",
+      "$type": "color",
+      "$description": "Tinted background for branded content sections and promotional callouts"
+    }
+  },
+  "text": {
+    "on-brand": {
+      "$value": "{color.white}",
+      "$type": "color",
+      "$description": "High-contrast text color used on Chinmot brand backgrounds"
+    }
+  },
+  "border": {
+    "focus": {
+      "$value": "{color.iris.600}",
+      "$type": "color",
+      "$description": "Focus ring color for interactive Chinmot surfaces"
+    }
+  },
+  "action": {
+    "primary-bg": {
+      "$value": "{color.iris.700}",
+      "$type": "color",
+      "$description": "Primary CTA background color for Chinmot interfaces"
+    },
+    "primary-text": {
+      "$value": "{color.white}",
+      "$type": "color",
+      "$description": "Primary CTA text color for Chinmot interfaces"
+    },
+    "primary-hover": {
+      "$value": "{color.iris.800}",
+      "$type": "color",
+      "$description": "Hover state for primary Chinmot CTAs"
+    }
+  }
+}

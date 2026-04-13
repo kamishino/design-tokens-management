@@ -1,5 +1,5 @@
 import { Box, VStack, HStack, Text, Badge } from "@chakra-ui/react";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, lazy, Suspense } from "react";
 import {
   LuArrowRight,
   LuCircleDot,
@@ -9,11 +9,16 @@ import {
   LuCheck,
   LuX,
 } from "react-icons/lu";
-import { StagingPanel } from "./StagingPanel";
-import { TuningTab } from "../tuning/TuningTab";
 import { TokenReferenceInput } from "./TokenReferenceInput";
 import type { TokenDoc } from "../../utils/token-parser";
 import type { TokenOverrides } from "../../schemas/manifest";
+
+const TuningTab = lazy(() =>
+  import("../tuning/TuningTab").then((m) => ({ default: m.TuningTab })),
+);
+const StagingPanel = lazy(() =>
+  import("./StagingPanel").then((m) => ({ default: m.StagingPanel })),
+);
 
 type InspectorTab = "token" | "tuning" | "changes";
 
@@ -72,7 +77,7 @@ export const InspectorPanel = ({
   onDiscardAll,
   refreshTokens,
 }: InspectorPanelProps) => {
-  const [activeTab, setActiveTab] = useState<InspectorTab>("tuning");
+  const [activeTab, setActiveTab] = useState<InspectorTab>("token");
   const pendingCount = Object.keys(overrides).length;
 
   return (
@@ -132,32 +137,44 @@ export const InspectorPanel = ({
           />
         )}
         {activeTab === "tuning" && (
-          <TuningTab
-            overrides={overrides as Record<string, string | number>}
-            updateOverride={updateOverride}
-            globalTokens={globalTokens}
-            projectPath={projectPath}
-            onReset={onReset}
-            undo={undo}
-            redo={redo}
-            canUndo={canUndo}
-            canRedo={canRedo}
-            onTokensRefresh={refreshTokens ?? (() => {})}
-          />
+          <Suspense fallback={<InspectorTabFallback label="Loading tuning…" />}>
+            <TuningTab
+              overrides={overrides as Record<string, string | number>}
+              updateOverride={updateOverride}
+              globalTokens={globalTokens}
+              projectPath={projectPath}
+              onReset={onReset}
+              undo={undo}
+              redo={redo}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onTokensRefresh={refreshTokens ?? (() => {})}
+            />
+          </Suspense>
         )}
         {activeTab === "changes" && (
-          <StagingPanel
-            overrides={overrides}
-            globalTokens={globalTokens}
-            onCommitSuccess={onCommitSuccess}
-            onDiscardOverride={onDiscardOverride}
-            onDiscardAll={onDiscardAll}
-          />
+          <Suspense fallback={<InspectorTabFallback label="Loading changes…" />}>
+            <StagingPanel
+              overrides={overrides}
+              globalTokens={globalTokens}
+              onCommitSuccess={onCommitSuccess}
+              onDiscardOverride={onDiscardOverride}
+              onDiscardAll={onDiscardAll}
+            />
+          </Suspense>
         )}
       </Box>
     </VStack>
   );
 };
+
+const InspectorTabFallback = ({ label }: { label: string }) => (
+  <VStack py={12} gap={2} textAlign="center">
+    <Text fontSize="11px" color="gray.400" fontWeight="500">
+      {label}
+    </Text>
+  </VStack>
+);
 
 // ---------------------
 // Token Detail Tab

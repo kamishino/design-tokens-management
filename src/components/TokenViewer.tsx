@@ -1,21 +1,44 @@
-import { Box, Text, VStack, Heading, Badge, HStack, Spinner, Center } from "@chakra-ui/react";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import {
+  Box,
+  Text,
+  VStack,
+  Heading,
+  Badge,
+  HStack,
+  Spinner,
+  Center,
+} from "@chakra-ui/react";
+import { useState, useMemo, useEffect, useCallback, lazy, Suspense } from "react";
 import { useGlobalTokens } from "../hooks/useGlobalTokens";
 import { groupTokensByFile } from "../utils/token-grouping";
 import { LuEye, LuLayoutDashboard, LuDownload } from "react-icons/lu";
 import { Button } from "./ui/button";
-import { ClipboardIconButton, ClipboardRoot } from "./ui/clipboard";
 import { FileExplorer } from "./explorer/FileExplorer";
 import { ActivityBar } from "./explorer/ActivityBar";
-import { TokenEditModal } from "./explorer/TokenEditModal";
 import { InspectorOverlay } from "./explorer/InspectorOverlay";
 import { TokenTree } from "./explorer/TokenTree";
-import { ExportModal } from "./export/ExportModal";
-import { CommandPalette } from "./command/CommandPalette";
 import { useCommandPalette } from "../hooks/useCommandPalette";
-import { toaster } from "./ui/toaster";
-import type { Manifest, TokenOverrides, SidebarPanelId } from "../schemas/manifest";
+import { toaster } from "./ui/toaster-store";
+import type {
+  Manifest,
+  TokenOverrides,
+  SidebarPanelId,
+} from "../schemas/manifest";
 import type { TokenDoc } from "../utils/token-parser";
+
+const TokenEditModal = lazy(() =>
+  import("./explorer/TokenEditModal").then((m) => ({
+    default: m.TokenEditModal,
+  })),
+);
+const ExportModal = lazy(() =>
+  import("./export/ExportModal").then((m) => ({ default: m.ExportModal })),
+);
+const CommandPalette = lazy(() =>
+  import("./command/CommandPalette").then((m) => ({
+    default: m.CommandPalette,
+  })),
+);
 
 interface TokenViewerProps {
   manifest: Manifest;
@@ -23,18 +46,29 @@ interface TokenViewerProps {
   onProjectChange: (val: string) => void;
   onEnterStudio: () => void;
   overrides: TokenOverrides;
-  updateOverride: (newValues: Record<string, string | number>, label?: string) => void;
+  updateOverride: (
+    newValues: Record<string, string | number>,
+    label?: string,
+  ) => void;
 }
 
-export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnterStudio, overrides }: TokenViewerProps) => {
-  const { globalTokens, loading } = useGlobalTokens();
+export const TokenViewer = ({
+  manifest,
+  selectedProject,
+  onProjectChange,
+  onEnterStudio,
+  overrides,
+}: TokenViewerProps) => {
+  const { globalTokens, loading, refresh } = useGlobalTokens();
   const [searchTerm, setSearchTerm] = useState("");
   const [editMode, setEditMode] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   const [activePanel, setActivePanel] = useState<SidebarPanelId>(() => {
     if (typeof window === "undefined") return "explorer";
-    return (localStorage.getItem("ide_active_panel") as SidebarPanelId) || "explorer";
+    return (
+      (localStorage.getItem("ide_active_panel") as SidebarPanelId) || "explorer"
+    );
   });
 
   const [hoveredToken, setHoveredToken] = useState<{
@@ -46,7 +80,10 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
 
   const hasOverrides = Object.keys(overrides).length > 0;
 
-  const categories = useMemo(() => groupTokensByFile(globalTokens, searchTerm), [globalTokens, searchTerm]);
+  const categories = useMemo(
+    () => groupTokensByFile(globalTokens, searchTerm),
+    [globalTokens, searchTerm],
+  );
 
   const displayCategories = useMemo(() => {
     const isJsonFocus = selectedProject.endsWith(".json");
@@ -55,9 +92,13 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
   }, [categories, selectedProject]);
 
   const { semanticTokens, foundationTokens } = useMemo(() => {
-    const semantic = displayCategories.filter((cat) => !cat.id.includes("global/base")).flatMap((cat) => cat.tokens);
+    const semantic = displayCategories
+      .filter((cat) => !cat.id.includes("global/base"))
+      .flatMap((cat) => cat.tokens);
 
-    const foundation = displayCategories.filter((cat) => cat.id.includes("global/base")).flatMap((cat) => cat.tokens);
+    const foundation = displayCategories
+      .filter((cat) => cat.id.includes("global/base"))
+      .flatMap((cat) => cat.tokens);
 
     return { semanticTokens: semantic, foundationTokens: foundation };
   }, [displayCategories]);
@@ -105,11 +146,13 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
     if (isGlobalToken) {
       toaster.error({
         title: "Delete Blocked",
-        description: "Global token deletion is disabled in UI. Edit value instead or use backup restore controls.",
+        description:
+          "Global token deletion is disabled in UI. Edit value instead or use backup restore controls.",
       });
       return;
     }
-    if (!window.confirm(`Are you sure you want to delete ${token.name}?`)) return;
+    if (!window.confirm(`Are you sure you want to delete ${token.name}?`))
+      return;
 
     const dotPath = token.id.includes(":") ? token.id.split(":")[1] : token.id;
 
@@ -130,16 +173,21 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
           title: "Token Deleted",
           description: `"${token.name}" was removed from disk.`,
         });
-        window.location.reload();
+        refresh();
       } else {
-        const msg = (json as { error?: string }).error || `Server responded with ${response.status}`;
+        const msg =
+          (json as { error?: string }).error ||
+          `Server responded with ${response.status}`;
         toaster.error({ title: "Delete Failed", description: msg });
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Network error — is the dev server running?";
+      const msg =
+        e instanceof Error
+          ? e.message
+          : "Network error — is the dev server running?";
       toaster.error({ title: "Delete Failed", description: msg });
     }
-  }, []);
+  }, [refresh]);
 
   const handleExport = useCallback(() => {
     setIsExportModalOpen(true);
@@ -177,9 +225,22 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
     <HStack align="stretch" gap={0} bg="white" h="100vh" overflow="hidden">
       <ActivityBar activePanel={activePanel} onPanelChange={setActivePanel} />
 
-      <FileExplorer manifest={manifest} context={activePanel} activePath={selectedProject} onSelect={(_, key) => onProjectChange(key)} />
+      <FileExplorer
+        manifest={manifest}
+        context={activePanel}
+        activePath={selectedProject}
+        onSelect={(_, key) => onProjectChange(key)}
+      />
 
-      <VStack flex={1} align="stretch" gap={0} bg="#f7fafc" overflowY="auto" pb="120px" position="relative">
+      <VStack
+        flex={1}
+        align="stretch"
+        gap={0}
+        bg="#f7fafc"
+        overflowY="auto"
+        pb="120px"
+        position="relative"
+      >
         <InspectorOverlay token={hoveredToken.token} pos={hoveredToken.pos} />
 
         <Box
@@ -196,23 +257,54 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
         >
           <HStack gap={8} align="center">
             <VStack align="start" gap={0} minW="max-content">
-              <Heading size="md" letterSpacing="tight" fontWeight="extrabold" color="gray.800">
+              <Heading
+                size="md"
+                letterSpacing="tight"
+                fontWeight="extrabold"
+                color="gray.800"
+              >
                 Design Token Manager
               </Heading>
               <HStack mt={0.5}>
-                <Text fontSize="10px" color="gray.500" fontWeight="bold" textTransform="uppercase" letterSpacing="widest">
+                <Text
+                  fontSize="10px"
+                  color="gray.500"
+                  fontWeight="bold"
+                  textTransform="uppercase"
+                  letterSpacing="widest"
+                >
                   Explorer
                 </Text>
                 {hasOverrides && (
-                  <Badge colorScheme="orange" variant="solid" fontSize="8px" px={1.5} borderRadius="full">
+                  <Badge
+                    colorScheme="orange"
+                    variant="solid"
+                    fontSize="8px"
+                    px={1.5}
+                    borderRadius="full"
+                  >
                     Live
                   </Badge>
                 )}
               </HStack>
             </VStack>
 
-            <HStack gap={3} bg="gray.50" px={3} py={1.5} borderRadius="lg" border="1px solid" borderColor="gray.100">
-              <Text fontSize="9px" fontWeight="bold" color="gray.400" textTransform="uppercase" letterSpacing="widest">
+            <HStack
+              gap={3}
+              bg="gray.50"
+              px={3}
+              py={1.5}
+              borderRadius="lg"
+              border="1px solid"
+              borderColor="gray.100"
+            >
+              <Text
+                fontSize="9px"
+                fontWeight="bold"
+                color="gray.400"
+                textTransform="uppercase"
+                letterSpacing="widest"
+              >
                 Active:
               </Text>
               <Text fontSize="xs" fontWeight="bold" color="blue.600">
@@ -248,10 +340,23 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
             </Box>
 
             <HStack gap={3}>
-              <Button variant="outline" size="sm" borderRadius="full" px={4} onClick={handleExport} gap={2}>
+              <Button
+                variant="outline"
+                size="sm"
+                borderRadius="full"
+                px={4}
+                onClick={handleExport}
+                gap={2}
+              >
                 <LuDownload size={14} /> Tokens Studio
               </Button>
-              <Button colorScheme="blue" size="sm" borderRadius="full" px={5} onClick={onEnterStudio}>
+              <Button
+                colorScheme="blue"
+                size="sm"
+                borderRadius="full"
+                px={5}
+                onClick={onEnterStudio}
+              >
                 Studio 🚀
               </Button>
             </HStack>
@@ -272,35 +377,40 @@ export const TokenViewer = ({ manifest, selectedProject, onProjectChange, onEnte
         </Box>
       </VStack>
 
-      <TokenEditModal
-        isOpen={isEditorOpen}
-        onClose={(refresh) => {
-          setIsEditorOpen(false);
-          if (refresh) window.location.reload();
-        }}
-        token={editingToken}
-        targetPath={selectedProject}
-        globalTokens={globalTokens}
-      />
+      <Suspense fallback={null}>
+        <TokenEditModal
+          isOpen={isEditorOpen}
+          onClose={(shouldRefresh) => {
+            setIsEditorOpen(false);
+            if (shouldRefresh) refresh();
+          }}
+          token={editingToken}
+          targetPath={selectedProject}
+          globalTokens={globalTokens}
+        />
+      </Suspense>
 
-      <ExportModal
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        manifest={manifest}
-        globalTokens={globalTokens}
-        overrides={overrides}
-      />
+      <Suspense fallback={null}>
+        <ExportModal
+          isOpen={isExportModalOpen}
+          onClose={() => setIsExportModalOpen(false)}
+          manifest={manifest}
+          initialTokens={globalTokens}
+        />
+      </Suspense>
 
-      <CommandPalette
-        isOpen={cmdPalette.isOpen}
-        query={cmdPalette.query}
-        onQueryChange={cmdPalette.setQuery}
-        results={cmdPalette.results}
-        selectedIndex={cmdPalette.selectedIndex}
-        onClose={cmdPalette.close}
-        onExecute={cmdPalette.executeSelected}
-        onMoveSelection={cmdPalette.moveSelection}
-      />
+      <Suspense fallback={null}>
+        <CommandPalette
+          isOpen={cmdPalette.isOpen}
+          query={cmdPalette.query}
+          onQueryChange={cmdPalette.setQuery}
+          results={cmdPalette.results}
+          selectedIndex={cmdPalette.selectedIndex}
+          onClose={cmdPalette.close}
+          onExecute={cmdPalette.executeSelected}
+          onMoveSelection={cmdPalette.moveSelection}
+        />
+      </Suspense>
     </HStack>
   );
 };

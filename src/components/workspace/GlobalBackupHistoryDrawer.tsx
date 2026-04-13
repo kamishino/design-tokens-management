@@ -17,7 +17,7 @@ import {
   DrawerCloseTrigger,
 } from "../ui/drawer";
 import { Button } from "../ui/button";
-import { toaster } from "../ui/toaster";
+import { toaster } from "../ui/toaster-store";
 
 interface GlobalBackupEntry {
   id: string;
