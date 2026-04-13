@@ -103,23 +103,16 @@ $RECYCLE.BIN/
 
 # Custom rules (everything added below won't be overriden by 'Generate .gitignore File' if you use 'Update' option)
 
-.kamiflow/archive/
-.kamiflow/ideas/
-.kamiflow/tasks/
-.kamiflow/handoff_logs/
-.kamiflow/.backup/
-.kamiflow/.index/
-.kamiflow/.sync/
-.kamiflow/docs/assets/
-.kamiflow/agents/
 .gemini/
 .gemini/tmp/
 .gemini/cache/
 .backup/
+.local/project.md
+.local/plans/
+.local/plan-view/
 
 # Temporary and build directories
 /temp/
 /dist/
 .env.local
 /.kamirc.json
-

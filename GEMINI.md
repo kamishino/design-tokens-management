@@ -18,7 +18,7 @@
 ## 3. Universal Coding Standards
 
 - **Architecture:** Feature-first, Small Modules (<300 lines).
-- **File Structure:** Check `PROJECT_CONTEXT.md` for key directory map.
+- **File Structure:** Read `AGENTS.md` first, then `.local/project.md`, then the active plan in `.local/plans/`.
 - **Style:** Immutability, Zod Validation, Design Tokens.
 
 ## 🛑 Anti-Patterns & Recurring Mistakes
@@ -30,9 +30,10 @@
 - **[Refactoring]:** When adding required props to a component, ALWAYS check and update all parent usages (e.g., `App.tsx`) immediately to prevent runtime crashes. (Learned 2026-02-13)
 - **[Imports]:** Avoid `import { Component }` if `Component` is a Namespace. Use `<Component.Root>` instead of `<Component>` to avoid "got object" errors. (Learned 2026-02-13)
 
-## 4. Workflow & Commands (The Kami Flow)
+## 4. Workflow & Commands
 
-_The detailed logic for these commands is imported below._
+The active repo contract now lives in `AGENTS.md` and uses the installed `kamiflow-core` client-repo workflow.
+Treat the legacy slash-command material below as supplemental Gemini-specific tooling, not as the primary repo workflow contract.
 
 ### 🎯 The Sniper Model (3-Step Fused Kernel)
 
@@ -44,7 +45,7 @@ The core workflow uses 3 steps with 3-Layer Locks:
 
 **The 3-Layer Locks Architecture:**
 
-- 🔒 **Lock 1 (Context Anchoring):** Forces reading `./.kamiflow/PROJECT_CONTEXT.md` and tech stack rules.
+- 🔒 **Lock 1 (Context Anchoring):** Forces reading `AGENTS.md`, `.local/project.md`, and repo tech-stack rules before planning.
 - 🔒 **Lock 2 (Schema-First):** Mandates Data Models before Logic in SPEC.
 - 🔒 **Lock 3 (Legacy Awareness):** Requires codebase analysis before task creation.
 
@@ -74,9 +75,9 @@ KamiFlow v2.0 introduces 5 critical enhancements for accuracy, stability, and re
 
 ### 🧠 Management
 
-- `/kamiflow:ops:wake` - Reload project context (Session Recovery).
-- `/kamiflow:ops:roadmap` - Sync `./.kamiflow/ROADMAP.md`.
-- `/kamiflow:ops:save-context` - Save RAM to `./.kamiflow/PROJECT_CONTEXT.md`.
+- `/kamiflow:ops:wake` - Reload repo context from `AGENTS.md`, `.local/project.md`, and active local plans.
+- `/kamiflow:ops:roadmap` - Supplemental Gemini workflow support only; not the primary repo contract.
+- `/kamiflow:ops:save-context` - Supplemental Gemini context save flow; do not replace `.local/project.md` or `.local/plans/`.
 
 #### 📋 Quick Command Reference
 
@@ -115,7 +116,7 @@ KamiFlow v2.0 introduces 5 critical enhancements for accuracy, stability, and re
 | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
 | `/kamiflow:ops:wake`         | **[KamiFlow] Wake up and reload project context to eliminate session amnesia.**                                                  |
 | `/kamiflow:ops:help`         | **[KamiFlow] Interactive help system for commands and Sniper Model phases.**                                                     |
-| `/kamiflow:ops:save-context` | **[KamiFlow] Export session intelligence to ./.kamiflow/PROJECT_CONTEXT.md for cross-machine context recovery (v2.0 Enhanced).** |
+| `/kamiflow:ops:save-context` | **[KamiFlow] Supplemental Gemini context export. The repo contract still lives in `AGENTS.md`, `.local/project.md`, and `.local/plans/`.** |
 | `/kamiflow:ops:bootstrap`    | **[KamiFlow] Bootstrap KamiFlow in a project - creates a local .gemini/ configuration from the master template.**                |
 | `/kamiflow:ops:doc-audit`    | **[KamiFlow] Intelligent Documentation Auditor - Scan and heal documentation rot.**                                              |
 
@@ -192,4 +193,6 @@ KamiFlow v2.0 introduces 5 critical enhancements for accuracy, stability, and re
 
 # Project State
 
-./.kamiflow/PROJECT_CONTEXT.md
+AGENTS.md
+.local/project.md
+.local/plans/

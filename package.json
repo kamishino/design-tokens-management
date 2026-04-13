@@ -11,12 +11,18 @@
     "build:tokens": "node scripts/build-tokens.js",
     "test": "vitest run",
     "prebuild:tokens": "node scripts/generate-scale.js",
-    "task:start": "node scripts/task-start.js",
-    "task:archive": "node scripts/task-archive.js",
-    "task:verify": "node scripts/task-closure-check.js",
-    "task:close": "node scripts/task-close.js"
+    "plan:ensure": "node .agents/skills/kamiflow-core/scripts/ensure-plan.mjs --project .",
+    "plan:next": "node .agents/skills/kamiflow-core/scripts/next-plan.mjs --project . --format text",
+    "plan:ready": "node .agents/skills/kamiflow-core/scripts/ready-check.mjs --project .",
+    "plan:check": "node .agents/skills/kamiflow-core/scripts/check-closeout.mjs --project .",
+    "plan:check:archive": "node .agents/skills/kamiflow-core/scripts/check-closeout.mjs --project . --archive-if-pass",
+    "plan:view": "node .agents/skills/kamiflow-core/scripts/plan-view.mjs --project . --open",
+    "plan:view:stop": "node .agents/skills/kamiflow-core/scripts/plan-view.mjs --project . --stop",
+    "plan:finish": "node .agents/skills/kamiflow-core/scripts/finish-status.mjs --project .",
+    "release:closeout": "node .agents/skills/kamiflow-core/scripts/version-closeout.mjs --project ."
   },
   "dependencies": {
+    "@kamishino/kamiflow-core": "^0.8.7",
     "@tokens-studio/sd-transforms": "^2.0.3",
     "apca-w3": "^0.1.9",
     "culori": "^4.0.2",
