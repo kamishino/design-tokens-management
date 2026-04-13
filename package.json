@@ -1,7 +1,7 @@
 {
   "name": "design-tokens-management",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "node scripts/init-env.js && vite",
@@ -10,11 +10,17 @@
     "preview": "vite preview",
     "build:tokens": "node scripts/build-tokens.js",
     "test": "vitest run",
-    "prebuild:tokens": "node scripts/generate-scale.js"
+    "prebuild:tokens": "node scripts/generate-scale.js",
+    "task:start": "node scripts/task-start.js",
+    "task:archive": "node scripts/task-archive.js",
+    "task:verify": "node scripts/task-closure-check.js",
+    "task:close": "node scripts/task-close.js"
   },
   "dependencies": {
     "@tokens-studio/sd-transforms": "^2.0.3",
+    "apca-w3": "^0.1.9",
     "culori": "^4.0.2",
+    "launch-ide": "^1.4.2",
     "react": "^19.2.0",
     "react-colorful": "^5.6.1",
     "react-dom": "^19.2.0",

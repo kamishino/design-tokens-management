@@ -25,14 +25,7 @@ import { HarmonyLab } from "./panels/HarmonyLab";
 import type { TokenOverrides } from "../../schemas/manifest";
 
 import type { TokenDoc } from "../../utils/token-parser";
-import {
-  LuScanEye,
-  LuX,
-  LuLayoutGrid,
-  LuHistory,
-  LuPalette,
-  LuType,
-} from "react-icons/lu";
+import { LuScanEye, LuX, LuLayoutGrid, LuHistory, LuPalette, LuType } from "react-icons/lu";
 import type { Manifest } from "../../schemas/manifest";
 
 import { toaster } from "../ui/toaster";
@@ -45,10 +38,7 @@ interface FloatingLabProps {
   projectId?: string;
   projectPath?: string;
   overrides?: TokenOverrides;
-  updateOverride?: (
-    newValues: Record<string, string | number>,
-    label?: string,
-  ) => void;
+  updateOverride?: (newValues: Record<string, string | number>, label?: string) => void;
   undo?: () => void;
   redo?: () => void;
   canUndo?: boolean;
@@ -79,15 +69,9 @@ export const FloatingLab = (props: FloatingLabProps) => {
     projectPath = "",
     overrides = {},
     updateOverride = () => {},
-    undo = () => {},
-    redo = () => {},
-    canUndo = false,
-    canRedo = false,
     globalTokens = [],
     filteredIds,
     onClearFilter,
-    onReset = () => {},
-    hasOverrides = false,
     variant = "floating",
     popoverContainer,
   } = props;
@@ -102,9 +86,7 @@ export const FloatingLab = (props: FloatingLabProps) => {
     (cssVar: string, tokenKey: string, fallback: string | number) => {
       if (overrides[cssVar] !== undefined) return overrides[cssVar] as string;
       const graphValue = prioritizedMap.get(tokenKey)?.resolvedValue;
-      return graphValue !== undefined && graphValue !== null
-        ? String(graphValue)
-        : String(fallback);
+      return graphValue !== undefined && graphValue !== null ? String(graphValue) : String(fallback);
     },
     [overrides, prioritizedMap],
   );
@@ -121,17 +103,12 @@ export const FloatingLab = (props: FloatingLabProps) => {
       "--fontFamilyBody": "font.family.base",
       "--fontFamilyCode": "font.family.mono",
     };
-    const currentStack = getEffectiveValue(
-      targetVar,
-      tokenKeyMap[targetVar],
-      "Inter, sans-serif",
-    );
+    const currentStack = getEffectiveValue(targetVar, tokenKeyMap[targetVar], "Inter, sans-serif");
     const newStack = prependFont(family, currentStack);
     updateOverride({ [targetVar]: newStack }, `Changed ${role} Font`);
   };
 
-  const getShortName = (stack: string) =>
-    (stack || "Inter").split(",")[0].replace(/['"]/g, "");
+  const getShortName = (stack: string) => (stack || "Inter").split(",")[0].replace(/['"]/g, "");
 
   const handleApply = async () => {
     toaster.success({
@@ -146,31 +123,11 @@ export const FloatingLab = (props: FloatingLabProps) => {
   });
 
   // Derived Values
-  const hFont = getEffectiveValue(
-    "--fontFamilyHeading",
-    "font.family.base",
-    "Inter, sans-serif",
-  );
-  const bFont = getEffectiveValue(
-    "--fontFamilyBody",
-    "font.family.base",
-    "Inter, sans-serif",
-  );
-  const cFont = getEffectiveValue(
-    "--fontFamilyCode",
-    "font.family.mono",
-    "IBM Plex Mono, monospace",
-  );
-  const scaleRatio = Number(
-    getEffectiveValue(
-      "--typographyConfigScaleRatio",
-      "typography.config.scale-ratio",
-      1.25,
-    ),
-  );
-  const baseSize = parseFloat(
-    getEffectiveValue("--fontSizeRoot", "font.size.root", 16),
-  );
+  const hFont = getEffectiveValue("--fontFamilyHeading", "font.family.base", "Inter, sans-serif");
+  const bFont = getEffectiveValue("--fontFamilyBody", "font.family.base", "Inter, sans-serif");
+  const cFont = getEffectiveValue("--fontFamilyCode", "font.family.mono", "IBM Plex Mono, monospace");
+  const scaleRatio = Number(getEffectiveValue("--typographyConfigScaleRatio", "typography.config.scale-ratio", 1.25));
+  const baseSize = parseFloat(getEffectiveValue("--fontSizeRoot", "font.size.root", 16));
 
   // --- HOME SCREEN (No Project Selected) ---
   if (!projectId) {
@@ -224,13 +181,7 @@ export const FloatingLab = (props: FloatingLabProps) => {
             </HStack>
             {recentProjects.length > 0 ? (
               <VStack w="full" align="start" gap={2}>
-                <Text
-                  fontSize="10px"
-                  fontWeight="bold"
-                  color="gray.400"
-                  textTransform="uppercase"
-                  letterSpacing="wider"
-                >
+                <Text fontSize="10px" fontWeight="bold" color="gray.400" textTransform="uppercase" letterSpacing="wider">
                   Recent Projects
                 </Text>
                 <HStack gap={2} w="full">
@@ -253,13 +204,7 @@ export const FloatingLab = (props: FloatingLabProps) => {
                 </HStack>
               </VStack>
             ) : (
-              <Box
-                p={4}
-                bg="gray.50"
-                borderRadius="md"
-                w="full"
-                textAlign="center"
-              >
+              <Box p={4} bg="gray.50" borderRadius="md" w="full" textAlign="center">
                 <Text fontSize="xs" color="gray.400" fontStyle="italic">
                   No recent projects.
                 </Text>
@@ -293,16 +238,7 @@ export const FloatingLab = (props: FloatingLabProps) => {
   // Default Floating Bar
   return (
     <Portal>
-      <VStack
-        position="fixed"
-        bottom="8"
-        left="50%"
-        transform="translateX(-50%)"
-        zIndex={3000}
-        gap={0}
-        alignItems="center"
-        w="fit-content"
-      >
+      <VStack position="fixed" bottom="8" left="50%" transform="translateX(-50%)" zIndex={3000} gap={0} alignItems="center" w="fit-content">
         {filteredIds && (
           <HStack
             bg="blue.600"
@@ -321,15 +257,7 @@ export const FloatingLab = (props: FloatingLabProps) => {
                 {bannerText}
               </Text>
             </HStack>
-            <IconButton
-              aria-label="Clear"
-              size="xs"
-              variant="ghost"
-              colorPalette="whiteAlpha"
-              onClick={onClearFilter}
-              h="18px"
-              minW="18px"
-            >
+            <IconButton aria-label="Clear" size="xs" variant="ghost" colorPalette="whiteAlpha" onClick={onClearFilter} h="18px" minW="18px">
               <LuX size={12} />
             </IconButton>
           </HStack>
@@ -391,25 +319,8 @@ const LabDashboard = (props: any) => {
   } = props;
 
   return (
-    <Tabs.Root
-      defaultValue="colors"
-      orientation="vertical"
-      h="full"
-      w="full"
-      display="flex"
-      flexDirection="row"
-      overflow="hidden"
-    >
-      <Tabs.List
-        w="200px"
-        h="full"
-        overflowY="auto"
-        bg="gray.50"
-        borderRight="1px solid"
-        borderColor="gray.200"
-        p={4}
-        gap={2}
-      >
+    <Tabs.Root defaultValue="colors" orientation="vertical" h="full" w="full" display="flex" flexDirection="row" overflow="hidden">
+      <Tabs.List w="200px" h="full" overflowY="auto" bg="gray.50" borderRight="1px solid" borderColor="gray.200" p={4} gap={2}>
         <Tabs.Trigger
           value="colors"
           justifyContent="flex-start"
@@ -442,14 +353,7 @@ const LabDashboard = (props: any) => {
         </Tabs.Trigger>
       </Tabs.List>
 
-      <Box
-        flex={1}
-        h="full"
-        overflowY="auto"
-        bg="white"
-        p={8}
-        position="relative"
-      >
+      <Box flex={1} h="full" overflowY="auto" bg="white" p={8} position="relative">
         {filteredIds && filteredIds.length > 0 && (
           <HStack
             position="sticky"
@@ -472,13 +376,7 @@ const LabDashboard = (props: any) => {
                 Filtering by inspected tokens: {filteredIds.join(", ")}
               </Text>
             </HStack>
-            <IconButton
-              aria-label="Clear Filter"
-              size="xs"
-              variant="ghost"
-              colorPalette="whiteAlpha"
-              onClick={onClearFilter}
-            >
+            <IconButton aria-label="Clear Filter" size="xs" variant="ghost" colorPalette="whiteAlpha" onClick={onClearFilter}>
               <LuX />
             </IconButton>
           </HStack>
@@ -497,15 +395,8 @@ const LabDashboard = (props: any) => {
                 text: "text.primary",
                 bg: "bg.canvas",
               };
-              const activeColor = getEffectiveValue(
-                channel.variable,
-                tokenKeyMap[channel.id],
-                "#000000",
-              );
-              const isInspected = filteredIds?.some(
-                (id: string) =>
-                  tokenKeyMap[channel.id] === id || channel.variable === id,
-              );
+              const activeColor = getEffectiveValue(channel.variable, tokenKeyMap[channel.id], "#000000");
+              const isInspected = filteredIds?.some((id: string) => tokenKeyMap[channel.id] === id || channel.variable === id);
 
               return (
                 <Box
@@ -521,12 +412,7 @@ const LabDashboard = (props: any) => {
                     variant="button"
                     label={channel.label}
                     color={activeColor}
-                    onChange={(c) =>
-                      updateOverride(
-                        { [channel.variable]: c },
-                        `Changed ${channel.label}`,
-                      )
-                    }
+                    onChange={(c) => updateOverride({ [channel.variable]: c }, `Changed ${channel.label}`)}
                     containerRef={popoverContainer}
                   />
                 </Box>
@@ -536,26 +422,14 @@ const LabDashboard = (props: any) => {
 
           <Box mt={8}>
             <HarmonyLab
-              baseColor={getEffectiveValue(
-                SEMANTIC_CHANNELS[0].variable,
-                "brand.primary",
-                "#3182CE",
-              )}
-              onColorSelect={(c) =>
-                updateOverride(
-                  { [SEMANTIC_CHANNELS[0].variable]: c },
-                  "Applied Harmony Data",
-                )
-              }
+              baseColor={getEffectiveValue(SEMANTIC_CHANNELS[0].variable, "brand.primary", "#3182CE")}
+              onColorSelect={(c) => updateOverride({ [SEMANTIC_CHANNELS[0].variable]: c }, "Applied Harmony Data")}
               onPaletteSelect={(colors) => {
                 const updates: Record<string, string> = {};
                 // Map: Base -> Primary | Swatch 1 -> Secondary | Swatch 2 -> Accent
-                if (colors[0])
-                  updates[SEMANTIC_CHANNELS[0].variable] = colors[0];
-                if (colors[1])
-                  updates[SEMANTIC_CHANNELS[1].variable] = colors[1];
-                if (colors[2])
-                  updates[SEMANTIC_CHANNELS[2].variable] = colors[2];
+                if (colors[0]) updates[SEMANTIC_CHANNELS[0].variable] = colors[0];
+                if (colors[1]) updates[SEMANTIC_CHANNELS[1].variable] = colors[1];
+                if (colors[2]) updates[SEMANTIC_CHANNELS[2].variable] = colors[2];
 
                 updateOverride(updates, "Applied Harmony Palette");
               }}
@@ -570,47 +444,19 @@ const LabDashboard = (props: any) => {
               borderRadius="xl"
               border="2px solid"
               borderColor={
-                filteredIds?.some(
-                  (id: string) =>
-                    id.includes("typography.scale") || id.includes("font.size"),
-                )
-                  ? "blue.400"
-                  : "transparent"
+                filteredIds?.some((id: string) => id.includes("typography.scale") || id.includes("font.size")) ? "blue.400" : "transparent"
               }
-              bg={
-                filteredIds?.some(
-                  (id: string) =>
-                    id.includes("typography.scale") || id.includes("font.size"),
-                )
-                  ? "blue.50/50"
-                  : "transparent"
-              }
+              bg={filteredIds?.some((id: string) => id.includes("typography.scale") || id.includes("font.size")) ? "blue.50/50" : "transparent"}
             >
               <Heading size="sm" mb={4}>
                 Type Scale
               </Heading>
-              <Box
-                p={4}
-                border="1px solid"
-                borderColor="gray.100"
-                borderRadius="lg"
-                bg="white"
-              >
+              <Box p={4} border="1px solid" borderColor="gray.100" borderRadius="lg" bg="white">
                 <TypeScaleSelector
                   activeRatio={scaleRatio}
                   baseSize={baseSize}
-                  onSelect={(val) =>
-                    updateOverride(
-                      { "--typographyConfigScaleRatio": val },
-                      "Changed Type Scale",
-                    )
-                  }
-                  onBaseSizeChange={(val) =>
-                    updateOverride(
-                      { "--fontSizeRoot": `${val}px` },
-                      "Changed Base Font Size",
-                    )
-                  }
+                  onSelect={(val) => updateOverride({ "--typographyConfigScaleRatio": val }, "Changed Type Scale")}
+                  onBaseSizeChange={(val) => updateOverride({ "--fontSizeRoot": `${val}px` }, "Changed Base Font Size")}
                   containerRef={popoverContainer}
                 />
               </Box>
@@ -619,35 +465,14 @@ const LabDashboard = (props: any) => {
               p={1}
               borderRadius="xl"
               border="2px solid"
-              borderColor={
-                filteredIds?.some((id: string) => id.includes("font.family"))
-                  ? "blue.400"
-                  : "transparent"
-              }
-              bg={
-                filteredIds?.some((id: string) => id.includes("font.family"))
-                  ? "blue.50/50"
-                  : "transparent"
-              }
+              borderColor={filteredIds?.some((id: string) => id.includes("font.family")) ? "blue.400" : "transparent"}
+              bg={filteredIds?.some((id: string) => id.includes("font.family")) ? "blue.50/50" : "transparent"}
             >
               <Heading size="sm" mb={4}>
                 Font Families
               </Heading>
-              <Box
-                p={4}
-                border="1px solid"
-                borderColor="gray.100"
-                borderRadius="lg"
-                h="600px"
-                bg="white"
-              >
-                <FontExplorer
-                  variant="expanded"
-                  headingFamily={hFont}
-                  bodyFamily={bFont}
-                  codeFamily={cFont}
-                  onSelect={handleFontSelect}
-                />
+              <Box p={4} border="1px solid" borderColor="gray.100" borderRadius="lg" h="600px" bg="white">
+                <FontExplorer variant="expanded" headingFamily={hFont} bodyFamily={bFont} codeFamily={cFont} onSelect={handleFontSelect} />
               </Box>
             </Box>
           </VStack>
@@ -659,39 +484,18 @@ const LabDashboard = (props: any) => {
           </Heading>
           <VStack align="start" gap={4}>
             <HStack>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={undo}
-                disabled={!canUndo}
-              >
+              <Button size="sm" variant="outline" onClick={undo} disabled={!canUndo}>
                 Undo
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={redo}
-                disabled={!canRedo}
-              >
+              <Button size="sm" variant="outline" onClick={redo} disabled={!canRedo}>
                 Redo
               </Button>
             </HStack>
             <HStack>
-              <Button
-                size="sm"
-                colorPalette="red"
-                variant="subtle"
-                onClick={onReset}
-                disabled={!hasOverrides}
-              >
+              <Button size="sm" colorPalette="red" variant="subtle" onClick={onReset} disabled={!hasOverrides}>
                 Reset All Overrides
               </Button>
-              <Button
-                size="sm"
-                colorPalette="blue"
-                variant="solid"
-                onClick={handleApply}
-              >
+              <Button size="sm" colorPalette="blue" variant="solid" onClick={handleApply}>
                 Apply to Session
               </Button>
             </HStack>
@@ -726,38 +530,15 @@ const LabFloatingBarContent = (props: any) => {
 
   return (
     <HStack gap={{ base: 2, md: 4 }} h="52px">
-      <HStack
-        gap={1}
-        bg="gray.50"
-        p={1}
-        borderRadius="full"
-        display={{ base: "none", md: "flex" }}
-      >
-        <Button
-          size="xs"
-          variant="ghost"
-          onClick={undo}
-          disabled={!canUndo}
-          borderRadius="full"
-        >
+      <HStack gap={1} bg="gray.50" p={1} borderRadius="full" display={{ base: "none", md: "flex" }}>
+        <Button size="xs" variant="ghost" onClick={undo} disabled={!canUndo} borderRadius="full">
           ↺
         </Button>
-        <Button
-          size="xs"
-          variant="ghost"
-          onClick={redo}
-          disabled={!canRedo}
-          borderRadius="full"
-        >
+        <Button size="xs" variant="ghost" onClick={redo} disabled={!canRedo} borderRadius="full">
           ↻
         </Button>
       </HStack>
-      <Box
-        w="1px"
-        h="24px"
-        bg="gray.200"
-        display={{ base: "none", md: "block" }}
-      />
+      <Box w="1px" h="24px" bg="gray.200" display={{ base: "none", md: "block" }} />
 
       {/* COLORS */}
       <HStack gap={{ base: 1, md: 4 }}>
@@ -769,18 +550,9 @@ const LabFloatingBarContent = (props: any) => {
             text: "text.primary",
             bg: "bg.canvas",
           };
-          const activeColor = getEffectiveValue(
-            channel.variable,
-            tokenKeyMap[channel.id],
-            "#000000",
-          );
+          const activeColor = getEffectiveValue(channel.variable, tokenKeyMap[channel.id], "#000000");
           return (
-            <Popover.Root
-              key={channel.id}
-              positioning={{ placement: "top", gutter: 12 }}
-              lazyMount
-              unmountOnExit
-            >
+            <Popover.Root key={channel.id} positioning={{ placement: "top", gutter: 12 }} lazyMount unmountOnExit>
               <Popover.Trigger asChild>
                 <HStack
                   gap={2}
@@ -789,18 +561,8 @@ const LabFloatingBarContent = (props: any) => {
                   pl={2}
                   borderRadius="full"
                   _hover={{ bg: "gray.100" }}
-                  bg={
-                    filteredIds &&
-                    filteredIds.some((id: string) => id.includes(channel.id))
-                      ? "blue.50"
-                      : "transparent"
-                  }
-                  border={
-                    filteredIds &&
-                    filteredIds.some((id: string) => id.includes(channel.id))
-                      ? "1px solid"
-                      : "none"
-                  }
+                  bg={filteredIds && filteredIds.some((id: string) => id.includes(channel.id)) ? "blue.50" : "transparent"}
+                  border={filteredIds && filteredIds.some((id: string) => id.includes(channel.id)) ? "1px solid" : "none"}
                   borderColor="blue.200"
                 >
                   <Box
@@ -812,32 +574,16 @@ const LabFloatingBarContent = (props: any) => {
                     boxShadow="xs"
                   />
                   <VStack align="start" gap={0}>
-                    <Text
-                      fontSize="8px"
-                      fontWeight="bold"
-                      color="gray.400"
-                      textTransform="uppercase"
-                    >
+                    <Text fontSize="8px" fontWeight="bold" color="gray.400" textTransform="uppercase">
                       {channel.label}
                     </Text>
                     <HStack gap={1}>
-                      <Text
-                        fontSize="10px"
-                        fontWeight="bold"
-                        fontFamily="monospace"
-                      >
+                      <Text fontSize="10px" fontWeight="bold" fontFamily="monospace">
                         {activeColor.toUpperCase()}
                       </Text>
                       {findReference(activeColor, globalTokens) && (
-                        <Badge
-                          variant="subtle"
-                          colorScheme="gray"
-                          fontSize="8px"
-                          borderRadius="xs"
-                        >
-                          {findReference(activeColor, globalTokens)
-                            ?.id.split(".")
-                            .pop()}
+                        <Badge variant="subtle" colorScheme="gray" fontSize="8px" borderRadius="xs">
+                          {findReference(activeColor, globalTokens)?.id.split(".").pop()}
                         </Badge>
                       )}
                     </HStack>
@@ -846,22 +592,11 @@ const LabFloatingBarContent = (props: any) => {
               </Popover.Trigger>
               <Portal>
                 <Popover.Positioner>
-                  <Popover.Content
-                    w="auto"
-                    borderRadius="2xl"
-                    boxShadow="2xl"
-                    overflow="hidden"
-                    border="none"
-                  >
+                  <Popover.Content w="auto" borderRadius="2xl" boxShadow="2xl" overflow="hidden" border="none">
                     <StudioColorPicker
                       label={channel.label}
                       color={activeColor}
-                      onChange={(c) =>
-                        updateOverride(
-                          { [channel.variable]: c },
-                          `Changed ${channel.label}`,
-                        )
-                      }
+                      onChange={(c) => updateOverride({ [channel.variable]: c }, `Changed ${channel.label}`)}
                     />
                   </Popover.Content>
                 </Popover.Positioner>
@@ -871,44 +606,18 @@ const LabFloatingBarContent = (props: any) => {
         })}
       </HStack>
 
-      <Box
-        w="1px"
-        h="24px"
-        bg="gray.200"
-        display={{ base: "none", sm: "block" }}
-      />
+      <Box w="1px" h="24px" bg="gray.200" display={{ base: "none", sm: "block" }} />
 
       {/* TYPOGRAPHY */}
       <HStack gap={{ base: 2, md: 4 }}>
-        <Popover.Root
-          positioning={{ placement: "top", gutter: 12 }}
-          lazyMount
-          unmountOnExit
-        >
+        <Popover.Root positioning={{ placement: "top", gutter: 12 }} lazyMount unmountOnExit>
           <Popover.Trigger asChild>
-            <Button
-              size="xs"
-              variant="outline"
-              borderRadius="full"
-              px={{ base: 2, md: 4 }}
-              minW={{ base: "auto", md: "80px" }}
-              h="32px"
-            >
+            <Button size="xs" variant="outline" borderRadius="full" px={{ base: 2, md: 4 }} minW={{ base: "auto", md: "80px" }} h="32px">
               <VStack gap={0} align="start">
-                <Text
-                  fontSize="8px"
-                  fontWeight="bold"
-                  color="gray.400"
-                  textTransform="uppercase"
-                  display={{ base: "none", md: "block" }}
-                >
+                <Text fontSize="8px" fontWeight="bold" color="gray.400" textTransform="uppercase" display={{ base: "none", md: "block" }}>
                   Ratio
                 </Text>
-                <Text
-                  fontSize={{ base: "xs", md: "10px" }}
-                  fontWeight="bold"
-                  color="purple.600"
-                >
+                <Text fontSize={{ base: "xs", md: "10px" }} fontWeight="bold" color="purple.600">
                   {scaleRatio.toFixed(3)}
                 </Text>
               </VStack>
@@ -916,39 +625,19 @@ const LabFloatingBarContent = (props: any) => {
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
-              <Popover.Content
-                w="auto"
-                borderRadius="xl"
-                boxShadow="2xl"
-                overflow="hidden"
-                border="none"
-              >
+              <Popover.Content w="auto" borderRadius="xl" boxShadow="2xl" overflow="hidden" border="none">
                 <TypeScaleSelector
                   activeRatio={scaleRatio}
                   baseSize={baseSize}
-                  onSelect={(val) =>
-                    updateOverride(
-                      { "--typographyConfigScaleRatio": val },
-                      "Changed Type Scale",
-                    )
-                  }
-                  onBaseSizeChange={(val) =>
-                    updateOverride(
-                      { "--fontSizeRoot": `${val}px` },
-                      "Changed Base Font Size",
-                    )
-                  }
+                  onSelect={(val) => updateOverride({ "--typographyConfigScaleRatio": val }, "Changed Type Scale")}
+                  onBaseSizeChange={(val) => updateOverride({ "--fontSizeRoot": `${val}px` }, "Changed Base Font Size")}
                 />
               </Popover.Content>
             </Popover.Positioner>
           </Portal>
         </Popover.Root>
 
-        <Popover.Root
-          positioning={{ placement: "top", gutter: 12 }}
-          lazyMount
-          unmountOnExit
-        >
+        <Popover.Root positioning={{ placement: "top", gutter: 12 }} lazyMount unmountOnExit>
           <Popover.Trigger asChild>
             <Button
               size={{ base: "xs", md: "xs" }}
@@ -970,12 +659,7 @@ const LabFloatingBarContent = (props: any) => {
                     {getShortName(bFont)}
                   </Text>
                 </HStack>
-                <Text
-                  fontSize="8px"
-                  color="gray.400"
-                  fontWeight="medium"
-                  display={{ base: "none", md: "block" }}
-                >
+                <Text fontSize="8px" color="gray.400" fontWeight="medium" display={{ base: "none", md: "block" }}>
                   Code: {getShortName(cFont)}
                 </Text>
               </VStack>
@@ -983,19 +667,8 @@ const LabFloatingBarContent = (props: any) => {
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
-              <Popover.Content
-                w="auto"
-                borderRadius="xl"
-                boxShadow="2xl"
-                overflow="hidden"
-                border="none"
-              >
-                <FontExplorer
-                  headingFamily={hFont}
-                  bodyFamily={bFont}
-                  codeFamily={cFont}
-                  onSelect={handleFontSelect}
-                />
+              <Popover.Content w="auto" borderRadius="xl" boxShadow="2xl" overflow="hidden" border="none">
+                <FontExplorer headingFamily={hFont} bodyFamily={bFont} codeFamily={cFont} onSelect={handleFontSelect} />
               </Popover.Content>
             </Popover.Positioner>
           </Portal>
@@ -1017,13 +690,7 @@ const LabFloatingBarContent = (props: any) => {
         >
           Reset
         </Button>
-        <Button
-          variant="outline"
-          size={{ base: "xs", md: "sm" }}
-          borderRadius="full"
-          px={{ base: 3, md: 6 }}
-          onClick={handleApply}
-        >
+        <Button variant="outline" size={{ base: "xs", md: "sm" }} borderRadius="full" px={{ base: 3, md: 6 }} onClick={handleApply}>
           Apply
         </Button>
       </HStack>
