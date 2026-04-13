@@ -771,7 +771,6 @@ export const WorkspaceLayout = ({
           isOpen={isExportModalOpen}
           onClose={() => setIsExportModalOpen(false)}
           manifest={manifest}
-          overrides={overrides}
         />
       </Suspense>
 

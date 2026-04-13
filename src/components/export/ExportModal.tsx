@@ -23,14 +23,16 @@ import {
   LuBoxes,
 } from "react-icons/lu";
 import { Button } from "../ui/button";
-import type { Manifest, TokenOverrides } from "../../schemas/manifest";
+import type { Manifest } from "../../schemas/manifest";
 import type { TokenDoc } from "../../utils/token-parser";
 import {
-  exportToTokensStudio,
   downloadJson,
 } from "../../utils/exporters/figma-tokens";
-import { getPrioritizedTokenMap } from "../../utils/token-graph";
 import { getProjectBrand, getProjectSourceRoot } from "../../utils/project-manifest";
+import {
+  getTokensStudioSets,
+  type TokensStudioSet,
+} from "../../utils/tokens-studio-sets";
 import { FigmaExportPanel } from "./FigmaExportPanel";
 
 interface ExportModalProps {
@@ -38,7 +40,6 @@ interface ExportModalProps {
   onClose: () => void;
   manifest: Manifest | null;
   initialTokens?: TokenDoc[];
-  overrides: TokenOverrides;
 }
 
 interface ExportProjectEntry {
@@ -59,10 +60,10 @@ export const ExportModal = ({
   onClose,
   manifest,
   initialTokens,
-  overrides,
 }: ExportModalProps) => {
   const [activeTab, setActiveTab] = useState<"studio" | "figma">("studio");
   const [selectedTarget, setSelectedTarget] = useState<string>("global");
+  const [selectedSetName, setSelectedSetName] = useState<string>("");
   const [copied, setCopied] = useState(false);
   const {
     globalTokens: loadedGlobalTokens,
@@ -105,28 +106,42 @@ export const ExportModal = ({
       .sort((a, b) => a.client.localeCompare(b.client));
   }, [manifest]);
 
-  // Generate live preview JSON
-  const previewJson = useMemo(() => {
-    const prioritizedMap = getPrioritizedTokenMap(
-      globalTokens,
-      selectedTarget === "global" ? "" : selectedTarget,
-    );
-    return exportToTokensStudio(prioritizedMap, overrides);
-  }, [globalTokens, selectedTarget, overrides]);
+  const tokenStudioSets = useMemo(
+    () => getTokensStudioSets(globalTokens, selectedTarget),
+    [globalTokens, selectedTarget],
+  );
+
+  const resolvedSetName =
+    tokenStudioSets.some((set) => set.name === selectedSetName)
+      ? selectedSetName
+      : tokenStudioSets[0]?.name || "";
+
+  const activeTokenSet = useMemo(
+    () =>
+      tokenStudioSets.find((set) => set.name === resolvedSetName) ??
+      tokenStudioSets[0] ??
+      null,
+    [resolvedSetName, tokenStudioSets],
+  );
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(previewJson);
+    if (!activeTokenSet) return;
+    navigator.clipboard.writeText(activeTokenSet.json);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleExecuteExport = () => {
-    const filename =
-      selectedTarget === "global"
-        ? "tokens-global.json"
-        : `tokens-${selectedTarget.split("/").pop()}.json`;
-    downloadJson(filename, previewJson);
-    onClose();
+  const handleDownloadCurrent = () => {
+    if (!activeTokenSet) return;
+    downloadJson(activeTokenSet.downloadName, activeTokenSet.json);
+  };
+
+  const handleDownloadAll = () => {
+    tokenStudioSets.forEach((set, index) => {
+      setTimeout(() => {
+        downloadJson(set.downloadName, set.json);
+      }, index * 100);
+    });
   };
 
   if (!isOpen || !manifest) return null;
@@ -420,79 +435,237 @@ export const ExportModal = ({
                 {tokensLoading && !initialTokens ? (
                   <Flex flex={1} align="center" justify="center">
                     <Text fontSize="sm" color="whiteAlpha.700">
-                      Loading export token graph…
+                      Loading token sets…
                     </Text>
                   </Flex>
                 ) : (
                   <>
-                <Box
-                  p={4}
-                  borderBottom="1px solid"
-                  borderColor="whiteAlpha.100"
-                >
-                  <HStack justify="space-between">
-                    <Badge
-                      variant="surface"
-                      borderRadius="md"
-                      px={2}
-                      py={0.5}
-                      bg="blue.500/20"
-                      color="blue.300"
+                    <Box
+                      p={4}
+                      borderBottom="1px solid"
+                      borderColor="whiteAlpha.100"
                     >
-                      Live Preview (JSON)
-                    </Badge>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      onClick={handleCopy}
-                      colorPalette={copied ? "green" : "gray"}
-                      borderColor="whiteAlpha.300"
-                      color="white"
-                      _hover={{ bg: "whiteAlpha.100" }}
-                      gap={2}
-                    >
-                      {copied ? <LuCheck /> : <LuCopy />}
-                      {copied ? "Copied!" : "Copy to Clipboard"}
-                    </Button>
-                  </HStack>
-                </Box>
-                <Box
-                  flex={1}
-                  overflow="auto"
-                  p={0}
-                  css={{
-                    "&::-webkit-scrollbar": { width: "8px", height: "8px" },
-                    "&::-webkit-scrollbar-track": {
-                      background: "rgba(255,255,255,0.05)",
-                    },
-                    "&::-webkit-scrollbar-thumb": {
-                      background: "rgba(255,255,255,0.2)",
-                      borderRadius: "10px",
-                    },
-                    "&::-webkit-scrollbar-thumb:hover": {
-                      background: "rgba(255,255,255,0.3)",
-                    },
-                  }}
-                >
-                  <SyntaxHighlighter
-                    language="json"
-                    style={dracula}
-                    customStyle={{
-                      margin: 0,
-                      padding: "24px",
-                      fontSize: "13px",
-                      lineHeight: "1.6",
-                      background: "transparent",
-                      minHeight: "100%",
-                      whiteSpace: "pre-wrap",
-                      wordBreak: "break-all",
-                    }}
-                    wrapLines={true}
-                    wrapLongLines={true}
-                  >
-                    {previewJson}
-                  </SyntaxHighlighter>
-                </Box>
+                      <VStack align="stretch" gap={3}>
+                        <HStack justify="space-between">
+                          <HStack gap={2}>
+                            <Badge
+                              variant="surface"
+                              borderRadius="md"
+                              px={2}
+                              py={0.5}
+                              bg="blue.500/20"
+                              color="blue.300"
+                            >
+                              Token Sets Package
+                            </Badge>
+                            <Badge
+                              variant="surface"
+                              borderRadius="md"
+                              px={2}
+                              py={0.5}
+                              bg="orange.500/20"
+                              color="orange.300"
+                            >
+                              Raw References Preserved
+                            </Badge>
+                          </HStack>
+                          <HStack gap={2}>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={handleCopy}
+                              disabled={!activeTokenSet}
+                              colorPalette={copied ? "green" : "gray"}
+                              borderColor="whiteAlpha.300"
+                              color="white"
+                              _hover={{ bg: "whiteAlpha.100" }}
+                              gap={2}
+                            >
+                              {copied ? <LuCheck /> : <LuCopy />}
+                              {copied ? "Copied!" : "Copy Current Set"}
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={handleDownloadCurrent}
+                              disabled={!activeTokenSet}
+                              borderColor="whiteAlpha.300"
+                              color="white"
+                              _hover={{ bg: "whiteAlpha.100" }}
+                              gap={2}
+                            >
+                              <LuDownload />
+                              Download Current
+                            </Button>
+                          </HStack>
+                        </HStack>
+                        <Text fontSize="12px" color="whiteAlpha.700">
+                          Tokens Studio works best here as layered token sets.
+                          Source sets feed references, enabled sets define the
+                          usable Chinmot and website values, and the lowest
+                          enabled set wins.
+                        </Text>
+                      </VStack>
+                    </Box>
+                    <Flex flex={1} minH={0}>
+                      <Box
+                        w="320px"
+                        minW="320px"
+                        borderRight="1px solid"
+                        borderColor="whiteAlpha.100"
+                        overflowY="auto"
+                        p={4}
+                        bg="whiteAlpha.50"
+                      >
+                        <VStack align="stretch" gap={3}>
+                          <HStack justify="space-between">
+                            <Text
+                              fontSize="10px"
+                              fontWeight="700"
+                              color="whiteAlpha.700"
+                              textTransform="uppercase"
+                              letterSpacing="wider"
+                            >
+                              Ordered Token Sets
+                            </Text>
+                            <Badge colorPalette="blue" variant="subtle">
+                              {tokenStudioSets.length}
+                            </Badge>
+                          </HStack>
+                          {tokenStudioSets.map((set: TokensStudioSet) => {
+                            const isActive = activeTokenSet?.name === set.name;
+                            return (
+                              <Box
+                                key={set.name}
+                                p={3}
+                                borderRadius="xl"
+                                border="1px solid"
+                                borderColor={
+                                  isActive ? "blue.400" : "whiteAlpha.200"
+                                }
+                                bg={
+                                  isActive
+                                    ? "blue.500"
+                                    : "rgba(255,255,255,0.04)"
+                                }
+                                color={isActive ? "white" : "whiteAlpha.900"}
+                                cursor="pointer"
+                                onClick={() => setSelectedSetName(set.name)}
+                              >
+                                <VStack align="stretch" gap={2}>
+                                  <HStack justify="space-between">
+                                    <Text
+                                      fontSize="11px"
+                                      fontWeight="700"
+                                      color={
+                                        isActive ? "white" : "whiteAlpha.700"
+                                      }
+                                    >
+                                      {set.order}. {set.name}
+                                    </Text>
+                                    <Badge
+                                      colorPalette={
+                                        set.status === "source"
+                                          ? "orange"
+                                          : "green"
+                                      }
+                                      variant="solid"
+                                    >
+                                      {set.status === "source"
+                                        ? "Source"
+                                        : "Enabled"}
+                                    </Badge>
+                                  </HStack>
+                                  <Text
+                                    fontSize="10px"
+                                    color={
+                                      isActive ? "blue.100" : "whiteAlpha.600"
+                                    }
+                                    fontFamily="'Space Mono', monospace"
+                                  >
+                                    {set.sourceFile}
+                                  </Text>
+                                </VStack>
+                              </Box>
+                            );
+                          })}
+                        </VStack>
+                      </Box>
+                      <Box
+                        flex={1}
+                        overflow="auto"
+                        p={0}
+                        css={{
+                          "&::-webkit-scrollbar": { width: "8px", height: "8px" },
+                          "&::-webkit-scrollbar-track": {
+                            background: "rgba(255,255,255,0.05)",
+                          },
+                          "&::-webkit-scrollbar-thumb": {
+                            background: "rgba(255,255,255,0.2)",
+                            borderRadius: "10px",
+                          },
+                          "&::-webkit-scrollbar-thumb:hover": {
+                            background: "rgba(255,255,255,0.3)",
+                          },
+                        }}
+                      >
+                        <Box
+                          px={6}
+                          py={4}
+                          borderBottom="1px solid"
+                          borderColor="whiteAlpha.100"
+                        >
+                          <HStack justify="space-between">
+                            <VStack align="start" gap={0}>
+                              <Text
+                                fontSize="10px"
+                                fontWeight="700"
+                                color="whiteAlpha.700"
+                                textTransform="uppercase"
+                                letterSpacing="wider"
+                              >
+                                JSON Preview
+                              </Text>
+                              <Text fontSize="sm" color="white" fontWeight="700">
+                                {activeTokenSet?.name || "No token set selected"}
+                              </Text>
+                            </VStack>
+                            {activeTokenSet && (
+                              <Badge
+                                colorPalette={
+                                  activeTokenSet.status === "source"
+                                    ? "orange"
+                                    : "green"
+                                }
+                                variant="subtle"
+                              >
+                                {activeTokenSet.status === "source"
+                                  ? "Reference-only in Tokens Studio"
+                                  : "Enable in Tokens Studio"}
+                              </Badge>
+                            )}
+                          </HStack>
+                        </Box>
+                        <SyntaxHighlighter
+                          language="json"
+                          style={dracula}
+                          customStyle={{
+                            margin: 0,
+                            padding: "24px",
+                            fontSize: "13px",
+                            lineHeight: "1.6",
+                            background: "transparent",
+                            minHeight: "100%",
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-all",
+                          }}
+                          wrapLines={true}
+                          wrapLongLines={true}
+                        >
+                          {activeTokenSet?.json || "{}"}
+                        </SyntaxHighlighter>
+                      </Box>
+                    </Flex>
                   </>
                 )}
               </Box>
@@ -515,13 +688,13 @@ export const ExportModal = ({
                   colorPalette="blue"
                   size="md"
                   disabled={tokensLoading}
-                  onClick={handleExecuteExport}
+                  onClick={handleDownloadAll}
                   gap={2}
                   px={8}
                   borderRadius="xl"
                   fontWeight="black"
                 >
-                  <LuDownload size={18} /> Finalize &amp; Download
+                  <LuDownload size={18} /> Download All Token Sets
                 </Button>
               </HStack>
             </Box>
