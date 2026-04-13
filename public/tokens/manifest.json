@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "lastUpdated": "2026-02-13T13:15:03.709Z",
+  "lastUpdated": "2026-04-13T13:45:57.728Z",
   "projects": {
     "brand-a/app-1": {
       "name": "brand-a/app-1",
@@ -21,6 +21,19 @@
         "variables.css"
       ],
       "lastBuild": "2026-02-02T12:14:17.943Z"
+    },
+    "chinmot-design/website": {
+      "name": "chinmot-design/website",
+      "client": "chinmot-design",
+      "project": "website",
+      "path": "/tokens/chinmot-design/website/variables.css",
+      "files": [
+        "variables.css"
+      ],
+      "lastBuild": "2026-04-13T13:45:57.728Z",
+      "metadata": {
+        "brand": "chinmot-design"
+      }
     }
   }
 }

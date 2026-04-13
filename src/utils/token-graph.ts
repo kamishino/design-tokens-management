@@ -224,15 +224,21 @@ export const getPrioritizedTokenMap = (
   targetPath: string,
 ): Map<string, TokenDoc> => {
   const tokenMap = new Map<string, TokenDoc>();
+  const targetScope = resolveTargetScope(targetPath);
 
   // Sort tokens by priority (low to high so higher ones overwrite)
 
   const sorted = [...tokens].sort((a, b) => {
     const getPriority = (path: string) => {
-      if (path.includes(targetPath.split("/projects/")[0] + "/projects/"))
+      if (!targetScope) {
+        if (path.includes("/global/")) return 1;
+        return 0;
+      }
+
+      if (targetScope.projectRoot && path.startsWith(targetScope.projectRoot))
         return 3; // Project
 
-      if (path.includes(targetPath.split("/projects/")[0])) return 2; // Client
+      if (path.startsWith(targetScope.clientRoot)) return 2; // Client
 
       if (path.includes("/global/")) return 1; // Global
 
@@ -246,3 +252,54 @@ export const getPrioritizedTokenMap = (
 
   return tokenMap;
 };
+
+function resolveTargetScope(targetPath: string):
+  | { clientRoot: string; projectRoot?: string }
+  | null {
+  if (!targetPath) {
+    return null;
+  }
+
+  const normalizedTarget = targetPath.replace(/\\/g, "/").replace(/\/+$/, "");
+
+  if (normalizedTarget.startsWith("/tokens/clients/")) {
+    const projectMatch = normalizedTarget.match(
+      /^\/tokens\/clients\/([^/]+)\/projects\/([^/]+)/,
+    );
+    if (projectMatch) {
+      const [, clientId, projectId] = projectMatch;
+      return {
+        clientRoot: `/tokens/clients/${clientId}/`,
+        projectRoot: `/tokens/clients/${clientId}/projects/${projectId}/`,
+      };
+    }
+
+    const clientMatch = normalizedTarget.match(/^\/tokens\/clients\/([^/]+)/);
+    if (clientMatch) {
+      const [, clientId] = clientMatch;
+      return {
+        clientRoot: `/tokens/clients/${clientId}/`,
+      };
+    }
+  }
+
+  const builtCssMatch = normalizedTarget.match(/^\/tokens\/([^/]+)\/([^/]+)\/variables\.css$/);
+  if (builtCssMatch) {
+    const [, clientId, projectId] = builtCssMatch;
+    return {
+      clientRoot: `/tokens/clients/${clientId}/`,
+      projectRoot: `/tokens/clients/${clientId}/projects/${projectId}/`,
+    };
+  }
+
+  const projectKeyMatch = normalizedTarget.match(/^([^/]+)\/([^/]+)$/);
+  if (projectKeyMatch) {
+    const [, clientId, projectId] = projectKeyMatch;
+    return {
+      clientRoot: `/tokens/clients/${clientId}/`,
+      projectRoot: `/tokens/clients/${clientId}/projects/${projectId}/`,
+    };
+  }
+
+  return null;
+}

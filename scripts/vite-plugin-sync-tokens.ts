@@ -39,6 +39,10 @@ interface WorkspaceManifest {
   projects: Record<string, WorkspaceManifestProject>;
 }
 
+function getWorkspaceStylesheetPath(clientId: string, projectId: string): string {
+  return `/tokens/${clientId}/${projectId}/variables.css`;
+}
+
 interface GlobalBackupEntry {
   id: string;
   createdAt: string;
@@ -505,7 +509,7 @@ function createWorkspaceProject(params: {
     name: projectKey,
     client: clientId,
     project: projectId,
-    path: `/tokens/${clientId}/${projectId}/variables.css`,
+    path: getWorkspaceStylesheetPath(clientId, projectId),
     files: ["variables.css"],
     lastBuild: new Date().toISOString(),
     metadata: {

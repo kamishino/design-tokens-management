@@ -14,12 +14,20 @@ const argv = yargs(hideBin(process.argv))
     type: 'string',
     description: 'The project to build (client/project)'
   })
+  .option('brand', {
+    type: 'string',
+    description: 'Optional brand id to persist in manifest metadata'
+  })
   .parse();
 
 const targetProject = argv.project;
+const targetBrand = argv.brand;
 const MANIFEST_PATH = 'public/tokens/manifest.json';
 
-const updateManifest = (clientId, projectId, buildPath) => {
+const getBuiltStylesheetPath = (clientId, projectId) =>
+  `/tokens/${clientId}/${projectId}/variables.css`;
+
+const updateManifest = (clientId, projectId) => {
   let manifest = {
     version: "1.0.0",
     lastUpdated: new Date().toISOString(),
@@ -35,13 +43,29 @@ const updateManifest = (clientId, projectId, buildPath) => {
   }
 
   const projectKey = `${clientId}/${projectId}`;
+  const existingProject = manifest.projects[projectKey];
+  const existingBrand =
+    existingProject?.metadata &&
+    typeof existingProject.metadata === "object" &&
+    typeof existingProject.metadata.brand === "string" &&
+    existingProject.metadata.brand.trim()
+      ? existingProject.metadata.brand
+      : undefined;
+  const brand = targetBrand || existingBrand || "core";
+
   manifest.projects[projectKey] = {
     name: projectKey,
     client: clientId,
     project: projectId,
-    path: `/tokens/${clientId}/${projectId}/variables.css`,
+    path: getBuiltStylesheetPath(clientId, projectId),
     files: ['variables.css'],
-    lastBuild: new Date().toISOString()
+    lastBuild: new Date().toISOString(),
+    metadata: {
+      ...(existingProject?.metadata && typeof existingProject.metadata === "object"
+        ? existingProject.metadata
+        : {}),
+      brand,
+    },
   };
 
   manifest.lastUpdated = new Date().toISOString();
@@ -89,7 +113,7 @@ const run = async () => {
 
   await sd.buildAllPlatforms();
   
-  updateManifest(clientId, projectId, buildPath);
+  updateManifest(clientId, projectId);
   
   console.log(`✅ Tokens built successfully at: ${buildPath}`);
 };

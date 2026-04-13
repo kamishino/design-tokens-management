@@ -25,6 +25,7 @@ import {
 } from "react-icons/lu";
 import { Button } from "../ui/button";
 import type { Manifest } from "../../schemas/manifest";
+import { getProjectBrand } from "../../utils/project-manifest";
 
 interface WorkspaceArrangePreset {
   id: string;
@@ -33,7 +34,9 @@ interface WorkspaceArrangePreset {
 }
 
 interface WorkspaceHeaderProps {
-  manifest: Manifest;
+  manifest: Manifest | null;
+  manifestLoading: boolean;
+  manifestError: boolean;
   selectedProject: string;
   hasOverrides: boolean;
   onOpenExport: () => void;
@@ -46,10 +49,13 @@ interface WorkspaceHeaderProps {
   onToggleSidebar: () => void;
   onToggleInspector: () => void;
   onOpenGlobalBackups: () => void;
+  exportDisabled?: boolean;
 }
 
 export const WorkspaceHeader = ({
   manifest,
+  manifestLoading,
+  manifestError,
   selectedProject,
   hasOverrides,
   onOpenExport,
@@ -62,25 +68,22 @@ export const WorkspaceHeader = ({
   onToggleSidebar,
   onToggleInspector,
   onOpenGlobalBackups,
+  exportDisabled = false,
 }: WorkspaceHeaderProps) => {
   const [isArrangeOpen, setIsArrangeOpen] = useState(false);
 
-  const selectedProjectEntry = selectedProject
-    ? manifest.projects[selectedProject]
-    : undefined;
+  const selectedProjectEntry =
+    selectedProject && manifest ? manifest.projects[selectedProject] : undefined;
 
-  const selectedBrand =
-    selectedProjectEntry && selectedProjectEntry.metadata
-      ? (() => {
-          const maybeBrand = (selectedProjectEntry.metadata as Record<string, unknown>)
-            .brand;
-          return typeof maybeBrand === "string" && maybeBrand.trim()
-            ? maybeBrand
-            : "core";
-        })()
-      : "core";
+  const selectedBrand = selectedProjectEntry
+    ? getProjectBrand(selectedProjectEntry)
+    : "core";
 
-  const selectedLabel = selectedProject
+  const selectedLabel = manifestLoading
+    ? "Loading projects…"
+    : manifestError && !manifest
+      ? "Manifest unavailable"
+      : selectedProject
     ? selectedProjectEntry
       ? `${selectedProjectEntry.client} / ${selectedBrand} / ${
           selectedProjectEntry.project || selectedProjectEntry.name
@@ -303,6 +306,7 @@ export const WorkspaceHeader = ({
           variant="solid"
           size="xs"
           onClick={onOpenExport}
+          disabled={exportDisabled}
           gap={1.5}
           colorPalette="blue"
           h="28px"

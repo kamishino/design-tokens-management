@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { enrichTokensWithLineage } from './token-graph';
+import { enrichTokensWithLineage, getPrioritizedTokenMap } from './token-graph';
 import type { TokenDoc } from './token-parser';
 
 describe('enrichTokensWithLineage', () => {
@@ -22,5 +22,65 @@ describe('enrichTokensWithLineage', () => {
     // Deep resolution check
     expect(primary?.resolvedValue).toBe('#blue');
     expect(link?.resolvedValue).toBe('#blue');
+  });
+});
+
+describe('getPrioritizedTokenMap', () => {
+  const tokens = [
+    {
+      id: '/tokens/global/base/colors.json:brand.primary',
+      name: 'brand.primary',
+      path: ['brand', 'primary'],
+      value: '#111111',
+      references: [],
+      dependents: [],
+      type: 'color',
+      cssVariable: '--brandPrimary',
+      jsPath: 'tokens.brand.primary',
+      sourceFile: '/tokens/global/base/colors.json',
+    },
+    {
+      id: '/tokens/clients/chinmot-design/colors.json:brand.primary',
+      name: 'brand.primary',
+      path: ['brand', 'primary'],
+      value: '#222222',
+      references: [],
+      dependents: [],
+      type: 'color',
+      cssVariable: '--brandPrimary',
+      jsPath: 'tokens.brand.primary',
+      sourceFile: '/tokens/clients/chinmot-design/colors.json',
+    },
+    {
+      id: '/tokens/clients/chinmot-design/projects/website/colors.json:brand.primary',
+      name: 'brand.primary',
+      path: ['brand', 'primary'],
+      value: '#333333',
+      references: [],
+      dependents: [],
+      type: 'color',
+      cssVariable: '--brandPrimary',
+      jsPath: 'tokens.brand.primary',
+      sourceFile: '/tokens/clients/chinmot-design/projects/website/colors.json',
+    },
+  ] as TokenDoc[];
+
+  it('prioritizes project tokens for a project key selection', () => {
+    const tokenMap = getPrioritizedTokenMap(tokens, 'chinmot-design/website');
+
+    expect(tokenMap.get('brand.primary')?.sourceFile).toBe(
+      '/tokens/clients/chinmot-design/projects/website/colors.json',
+    );
+  });
+
+  it('prioritizes project tokens for a built stylesheet path selection', () => {
+    const tokenMap = getPrioritizedTokenMap(
+      tokens,
+      '/tokens/chinmot-design/website/variables.css',
+    );
+
+    expect(tokenMap.get('brand.primary')?.sourceFile).toBe(
+      '/tokens/clients/chinmot-design/projects/website/colors.json',
+    );
   });
 });

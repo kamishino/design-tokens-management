@@ -10,6 +10,7 @@ import {
   Flex,
 } from "@chakra-ui/react";
 import { useState, useMemo } from "react";
+import { useGlobalTokens } from "../../hooks/useGlobalTokens";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { dracula } from "react-syntax-highlighter/dist/esm/styles/prism";
 import {
@@ -22,52 +23,96 @@ import {
   LuBoxes,
 } from "react-icons/lu";
 import { Button } from "../ui/button";
-import type { Manifest, TokenOverrides, Project } from "../../schemas/manifest";
+import type { Manifest, TokenOverrides } from "../../schemas/manifest";
 import type { TokenDoc } from "../../utils/token-parser";
 import {
   exportToTokensStudio,
   downloadJson,
 } from "../../utils/exporters/figma-tokens";
 import { getPrioritizedTokenMap } from "../../utils/token-graph";
+import { getProjectBrand, getProjectSourceRoot } from "../../utils/project-manifest";
 import { FigmaExportPanel } from "./FigmaExportPanel";
 
 interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  manifest: Manifest;
-  globalTokens: TokenDoc[];
+  manifest: Manifest | null;
+  initialTokens?: TokenDoc[];
   overrides: TokenOverrides;
+}
+
+interface ExportProjectEntry {
+  key: string;
+  client: string;
+  brand: string;
+  project: string;
+  sourceRoot: string;
+}
+
+interface ExportBrandGroup {
+  id: string;
+  projects: ExportProjectEntry[];
 }
 
 export const ExportModal = ({
   isOpen,
   onClose,
   manifest,
-  globalTokens,
+  initialTokens,
   overrides,
 }: ExportModalProps) => {
   const [activeTab, setActiveTab] = useState<"studio" | "figma">("studio");
-  const [selectedPath, setSelectedPath] = useState<string>("global");
+  const [selectedTarget, setSelectedTarget] = useState<string>("global");
   const [copied, setCopied] = useState(false);
+  const {
+    globalTokens: loadedGlobalTokens,
+    loading: tokensLoading,
+  } = useGlobalTokens({
+    enabled: isOpen && !initialTokens,
+  });
+  const globalTokens = initialTokens ?? loadedGlobalTokens;
 
-  // Group projects by client
   const projectsByClient = useMemo(() => {
-    const grouped: Record<string, Project[]> = {};
-    Object.values(manifest.projects).forEach((proj) => {
-      if (!grouped[proj.client]) grouped[proj.client] = [];
-      grouped[proj.client].push(proj);
+    const grouped = new Map<string, Map<string, ExportProjectEntry[]>>();
+
+    Object.entries(manifest?.projects ?? {}).forEach(([key, proj]) => {
+      const clientGroups = grouped.get(proj.client) ?? new Map<string, ExportProjectEntry[]>();
+      const brand = getProjectBrand(proj);
+      const brandProjects = clientGroups.get(brand) ?? [];
+
+      brandProjects.push({
+        key,
+        client: proj.client,
+        brand,
+        project: proj.project || proj.name,
+        sourceRoot: getProjectSourceRoot(proj),
+      });
+
+      clientGroups.set(brand, brandProjects);
+      grouped.set(proj.client, clientGroups);
     });
-    return grouped;
-  }, [manifest.projects]);
+
+    return Array.from(grouped.entries())
+      .map(([client, brandGroups]) => ({
+        client,
+        brands: Array.from(brandGroups.entries())
+          .map(([brand, projects]) => ({
+            id: brand,
+            projects: [...projects].sort((a, b) => a.project.localeCompare(b.project)),
+          }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+      }))
+      .sort((a, b) => a.client.localeCompare(b.client));
+  }, [manifest]);
 
   // Generate live preview JSON
   const previewJson = useMemo(() => {
     const prioritizedMap = getPrioritizedTokenMap(
       globalTokens,
-      selectedPath === "global" ? "" : selectedPath,
+      selectedTarget === "global" ? "" : selectedTarget,
     );
     return exportToTokensStudio(prioritizedMap, overrides);
-  }, [globalTokens, selectedPath, overrides]);
+  }, [globalTokens, selectedTarget, overrides]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(previewJson);
@@ -77,14 +122,14 @@ export const ExportModal = ({
 
   const handleExecuteExport = () => {
     const filename =
-      selectedPath === "global"
+      selectedTarget === "global"
         ? "tokens-global.json"
-        : `tokens-${selectedPath.split("/").pop()}.json`;
+        : `tokens-${selectedTarget.split("/").pop()}.json`;
     downloadJson(filename, previewJson);
     onClose();
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !manifest) return null;
 
   return (
     <Portal>
@@ -218,23 +263,23 @@ export const ExportModal = ({
                       border="1px solid"
                       transition="all 0.2s"
                       borderColor={
-                        selectedPath === "global" ? "blue.400" : "gray.200"
+                        selectedTarget === "global" ? "blue.400" : "gray.200"
                       }
-                      bg={selectedPath === "global" ? "blue.500" : "white"}
-                      color={selectedPath === "global" ? "white" : "inherit"}
-                      boxShadow={selectedPath === "global" ? "lg" : "sm"}
+                      bg={selectedTarget === "global" ? "blue.500" : "white"}
+                      color={selectedTarget === "global" ? "white" : "inherit"}
+                      boxShadow={selectedTarget === "global" ? "lg" : "sm"}
                       cursor="pointer"
                       _hover={{
                         transform: "translateY(-1px)",
                         boxShadow: "md",
                       }}
-                      onClick={() => setSelectedPath("global")}
+                      onClick={() => setSelectedTarget("global")}
                     >
                       <HStack gap={4}>
                         <Box
                           p={2.5}
                           bg={
-                            selectedPath === "global"
+                            selectedTarget === "global"
                               ? "whiteAlpha.300"
                               : "blue.500"
                           }
@@ -250,7 +295,7 @@ export const ExportModal = ({
                           <Text
                             fontSize="xs"
                             color={
-                              selectedPath === "global"
+                              selectedTarget === "global"
                                 ? "blue.100"
                                 : "gray.500"
                             }
@@ -273,69 +318,93 @@ export const ExportModal = ({
                     >
                       Project Contexts
                     </Text>
-                    {Object.entries(projectsByClient).map(
-                      ([clientName, projects]) => (
-                        <VStack key={clientName} align="stretch" gap={3}>
+                    {projectsByClient.map((clientGroup) => (
+                        <VStack key={clientGroup.client} align="stretch" gap={3}>
                           <Text
                             fontSize="xs"
                             fontWeight="black"
                             color="gray.800"
                             px={1}
                           >
-                            {clientName}
+                            {clientGroup.client}
                           </Text>
-                          {projects.map((proj: Project) => {
-                            const fullPath = proj.path;
-                            const isSelected = selectedPath === fullPath;
-                            return (
-                              <Box
-                                key={proj.name}
-                                p={4}
-                                borderRadius="2xl"
-                                border="1px solid"
-                                transition="all 0.2s"
-                                borderColor={isSelected ? "blue.400" : "white"}
-                                bg={isSelected ? "blue.500" : "white"}
-                                color={isSelected ? "white" : "inherit"}
-                                boxShadow={isSelected ? "lg" : "sm"}
-                                cursor="pointer"
-                                _hover={{
-                                  transform: "translateY(-1px)",
-                                  boxShadow: "md",
-                                }}
-                                onClick={() => setSelectedPath(fullPath)}
-                              >
-                                <HStack gap={4}>
+                          {clientGroup.brands.map((brandGroup: ExportBrandGroup) => (
+                            <VStack key={`${clientGroup.client}-${brandGroup.id}`} align="stretch" gap={2}>
+                              <HStack justify="space-between" px={1}>
+                                <Text
+                                  fontSize="10px"
+                                  fontWeight="black"
+                                  color="gray.500"
+                                  textTransform="uppercase"
+                                  letterSpacing="wider"
+                                >
+                                  {brandGroup.id}
+                                </Text>
+                                <Badge
+                                  colorPalette="gray"
+                                  variant="outline"
+                                  fontSize="9px"
+                                >
+                                  {brandGroup.projects.length}
+                                </Badge>
+                              </HStack>
+                              {brandGroup.projects.map((proj) => {
+                                const isSelected = selectedTarget === proj.key;
+                                return (
                                   <Box
-                                    p={2.5}
-                                    bg={
-                                      isSelected ? "whiteAlpha.300" : "gray.100"
-                                    }
-                                    color={isSelected ? "white" : "gray.600"}
-                                    borderRadius="xl"
+                                    key={proj.key}
+                                    p={4}
+                                    borderRadius="2xl"
+                                    border="1px solid"
+                                    transition="all 0.2s"
+                                    borderColor={isSelected ? "blue.400" : "white"}
+                                    bg={isSelected ? "blue.500" : "white"}
+                                    color={isSelected ? "white" : "inherit"}
+                                    boxShadow={isSelected ? "lg" : "sm"}
+                                    cursor="pointer"
+                                    _hover={{
+                                      transform: "translateY(-1px)",
+                                      boxShadow: "md",
+                                    }}
+                                    onClick={() => setSelectedTarget(proj.key)}
                                   >
-                                    <LuLayoutDashboard size={18} />
+                                    <HStack gap={4}>
+                                      <Box
+                                        p={2.5}
+                                        bg={
+                                          isSelected ? "whiteAlpha.300" : "gray.100"
+                                        }
+                                        color={isSelected ? "white" : "gray.600"}
+                                        borderRadius="xl"
+                                      >
+                                        <LuLayoutDashboard size={18} />
+                                      </Box>
+                                      <VStack align="start" gap={0}>
+                                        <Text fontWeight="bold" fontSize="sm">
+                                          {proj.project}
+                                        </Text>
+                                        <Text
+                                          fontSize="xs"
+                                          color={isSelected ? "blue.100" : "gray.500"}
+                                        >
+                                          Inherits: {proj.client} &gt; {proj.brand} &gt; Global
+                                        </Text>
+                                        <Text
+                                          fontSize="10px"
+                                          color={isSelected ? "blue.100" : "gray.400"}
+                                          fontFamily="'Space Mono', monospace"
+                                        >
+                                          {proj.sourceRoot}
+                                        </Text>
+                                      </VStack>
+                                    </HStack>
                                   </Box>
-                                  <VStack align="start" gap={0}>
-                                    <Text fontWeight="bold" fontSize="sm">
-                                      {proj.name}
-                                    </Text>
-                                    <Text
-                                      fontSize="xs"
-                                      color={
-                                        isSelected ? "blue.100" : "gray.500"
-                                      }
-                                    >
-                                      Inherits: {clientName} &gt; Global
-                                    </Text>
-                                  </VStack>
-                                </HStack>
-                              </Box>
-                            );
-                          })}
+                                );
+                              })}
+                            </VStack>
+                          ))}
                         </VStack>
-                      ),
-                    )}
+                      ))}
                   </VStack>
                 </VStack>
               </Box>
@@ -348,6 +417,14 @@ export const ExportModal = ({
                 flexDirection="column"
                 minW={0}
               >
+                {tokensLoading && !initialTokens ? (
+                  <Flex flex={1} align="center" justify="center">
+                    <Text fontSize="sm" color="whiteAlpha.700">
+                      Loading export token graph…
+                    </Text>
+                  </Flex>
+                ) : (
+                  <>
                 <Box
                   p={4}
                   borderBottom="1px solid"
@@ -416,6 +493,8 @@ export const ExportModal = ({
                     {previewJson}
                   </SyntaxHighlighter>
                 </Box>
+                  </>
+                )}
               </Box>
             </Flex>
           )}
@@ -435,6 +514,7 @@ export const ExportModal = ({
                 <Button
                   colorPalette="blue"
                   size="md"
+                  disabled={tokensLoading}
                   onClick={handleExecuteExport}
                   gap={2}
                   px={8}
